@@ -261,3 +261,33 @@ For each new major decision, append:
 -   **Date:** 24 December 2026
 -   **Search suggestions:** results already update on every key, so a second list would compete with them.
 -   **Ranking diagnostics page:** useful to us, not to a CA or lawyer. `npm run try` covers it.
+
+## 18. Say what tells twins apart (extends 15, our signature decision)
+
+-   **Date:** 24 December 2026
+-   **Problem:** lining facts up still leaves the comparing to the reader. In 8 pairs even name, state and status are identical.
+-   **Options considered:** highlight every difference; hide shared facts, as shopping comparison tools do; find the fewest facts that separate the group and say so.
+-   **Decision:** find the fewest facts, name them ("The year tells them apart"), make them bold and quieten facts the group shares. If only one of several twins is showing, offer to compare them all.
+-   **Rationale:** Nielsen Norman Group and Baymard both advise stressing differences between similar options. We keep shared facts visible, because here they confirm identity.
+-   **Trade-offs:** a group is judged on the companies shown, so filters can change the advice.
+-   **Evidence or tests:** `tests/search.test.ts` proves the named facts separate every group of twins in the data.
+-   **Implementation status:** Implemented and tested.
+
+## 19. Read places, years and statuses typed with a name
+
+-   **Date:** 24 December 2026
+-   **Problem:** "devgiri chemicals tamil nadu" found nothing, then asked for a click.
+-   **Options considered:** keep the button; always look for clues; look only when the words do not fit a name.
+-   **Decision:** the last one, applied straight away with a sentence saying how it was read.
+-   **Rationale:** Baymard advises applying a single better search automatically and saying so.
+-   **Trade-offs:** the list of cities is short and hand-written. A city is our reading, not data, so the page says so.
+-   **Evidence or tests:** a test proves clues never change a search that matches a registered name.
+-   **Implementation status:** Implemented and tested.
+
+## 20. Warn when a name has had more than one owner
+
+-   **Date:** 24 December 2026
+-   **Problem:** an old document may name a company that is now called something else, while another company uses that name today.
+-   **Decision:** say how many companies have the name now and how many used to, and point to the number, which survives a name change.
+-   **Trade-offs:** the data has no name-change dates, so we cannot say which company a dated document means. We do not guess.
+-   **Implementation status:** Implemented and tested.

@@ -1,13 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
-import { companyCount, shorten } from "@/lib/format";
+import { companyCount, describeClues, shorten } from "@/lib/format";
 import type { SearchOutcome } from "@/lib/search/index.ts";
 
-type Props = { outcome: SearchOutcome; input: string; states: string[]; onSearch: (q: string, states?: string[]) => void; onClearFilters: () => void };
+type Props = { outcome: SearchOutcome; input: string; onSearch: (q: string) => void; onClearFilters: () => void };
 
 /** Says what went wrong, then gives something to do about it. */
-export function NoResults({ outcome, input, states, onSearch, onClearFilters }: Props) {
-  const { query, hiddenByFilters, closest } = outcome;
+export function NoResults({ outcome, input, onSearch, onClearFilters }: Props) {
+  const { query, hiddenByFilters, hiddenByClues, clues, closest } = outcome;
   const quoted = <q className="[overflow-wrap:anywhere]">{shorten(input.trim())}</q>;
 
   if (hiddenByFilters)
@@ -17,6 +17,15 @@ export function NoResults({ outcome, input, states, onSearch, onClearFilters }: 
         <Action onClick={onClearFilters}>Clear filters</Action>
       </Message>
     );
+  if (hiddenByClues && query.kind === "name") {
+    const name = query.words.join(" ");
+    return (
+      <Message title={<>{companyCount(hiddenByClues)} matched “{name}”, but none {describeClues(clues)}</>}>
+        <p>That detail may be out of date or misremembered. Compare the companies that do have the name.</p>
+        <Action onClick={() => onSearch(name)}>Show {hiddenByClues === 1 ? "it" : `all ${hiddenByClues}`}</Action>
+      </Message>
+    );
+  }
   if (query.kind === "empty")
     return (
       <Message title="No company fits these filters">
@@ -41,15 +50,6 @@ export function NoResults({ outcome, input, states, onSearch, onClearFilters }: 
     );
 
   const partial = closest[0]?.found.join(" ");
-  // "devgiri chemicals tamil nadu": the state belongs in the filter, not the name.
-  const place = states.find((s) => input.toLowerCase().includes(s.toLowerCase()));
-  if (partial && place)
-    return (
-      <Message title={<>No company is named {quoted}</>}>
-        <p>{place} is a state, so it isn’t part of the name. Use it as a filter instead.</p>
-        <Action onClick={() => onSearch(partial, [place])}>Search “{partial}” in {place}</Action>
-      </Message>
-    );
   return (
     <Message title={<>No company matches {quoted}</>}>
       {partial ? (

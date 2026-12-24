@@ -1,7 +1,8 @@
 import { classify, type Query } from "./classify.ts";
-import { explain, isApproximate } from "./explain.ts";
+import { fitsClues, readClues, type Clue } from "./clues.ts";
+import { explain, isApproximate, isFormer } from "./explain.ts";
 import {
-  RANKING, fixSpacing, matchName, matchNumber, nameKey, rememberingMatcher, wordsFound,
+  RANKING, fixSpacing, matchedWords, matchName, matchNumber, nameKey, rememberingMatcher, wordsFound,
   type Match, type NameKey, type Rule, type WordMatcher,
 } from "./match.ts";
 import { coreWords } from "./normalize.ts";
@@ -17,6 +18,8 @@ export type Result = {
   reason: string;
   /** How many companies in the whole list have this exact current name. */
   sharedName: number;
+  /** For partial and misspelt matches: which words of the name matched. */
+  matchedWords: string[];
 };
 export type SearchOutcome = {
   query: Query;
@@ -25,6 +28,12 @@ export type SearchOutcome = {
   hiddenByFilters: number;
   /** How many matches each filter option would give, for the numbers beside it. */
   facets: { states: Record<string, number>; statuses: Record<string, number> };
+  /** Words read as a state, year or status instead of as part of the name. */
+  clues: Clue[];
+  /** Companies with the right name that don't fit the clues. */
+  hiddenByClues: number;
+  /** How many companies have the searched name now, and how many used to. */
+  nameHistory: { now: number; before: number; exact: boolean };
   /** Offered only when nothing matches: companies matching some of the words. */
   closest: { company: Company; found: string[] }[];
 };
@@ -87,40 +96,72 @@ export function companiesNamed(index: SearchIndex, name: string): Company[] {
     .sort((a, b) => b.incorporated.localeCompare(a.incorporated));
 }
 
-export function search(index: SearchIndex, input: string, filters: Filters = {}): SearchOutcome {
-  const query = classify(input);
-  const filtering = Boolean(filters.states?.length || filters.statuses?.length);
-  const spaced = query.kind === "name" ? fixSpacing(query.words, index.vocabulary) : [];
-
-  const matcher = rememberingMatcher();
-
-  let found: Result[] = [];
+/** Runs one reading of the query over every company. */
+function findAll(index: SearchIndex, query: Query, spaced: string[], matcher: WordMatcher): Result[] {
+  const found: Result[] = [];
   for (const entry of index.entries) {
     const match: Match | null =
-      query.kind === "empty"
-        ? { rule: "browse", cost: 0 }
-        : matchEntry(entry, query, spaced, matcher);
-    if (match)
-      found.push({
-        ...match,
-        company: entry.company,
-        reason: explain(match.rule, entry.company),
-        sharedName: index.nameCounts.get(entry.company.name) ?? 1,
-      });
+      query.kind === "empty" ? { rule: "browse", cost: 0 } : matchEntry(entry, query, spaced, matcher);
+    if (!match) continue;
+    const partial = match.rule.endsWith("-part") || match.rule.endsWith("-typo");
+    const field = isFormer(match.rule) ? entry.former! : entry.name;
+    found.push({
+      ...match,
+      company: entry.company,
+      reason: explain(match.rule, entry.company),
+      sharedName: index.nameCounts.get(entry.company.name) ?? 1,
+      matchedWords: partial && query.kind === "name" ? matchedWords(spaced, field, matcher) : [],
+    });
   }
   // Guess at spelling only when nothing matches as typed.
-  if (found.some((r) => !isApproximate(r.rule))) found = found.filter((r) => !isApproximate(r.rule));
+  return found.some((r) => !isApproximate(r.rule)) ? found.filter((r) => !isApproximate(r.rule)) : found;
+}
+
+export function search(index: SearchIndex, input: string, filters: Filters = {}): SearchOutcome {
+  let query = classify(input);
+  const matcher = rememberingMatcher();
+  const respace = (q: Query) => (q.kind === "name" ? fixSpacing(q.words, index.vocabulary) : []);
+  let spaced = respace(query);
+  let found = findAll(index, query, spaced, matcher);
+  let clues: Clue[] = [];
+  let hiddenByClues = 0;
+
+  // If the words don't all fit a name, see whether some describe the company.
+  if (query.kind === "name" && !found.some((r) => !isApproximate(r.rule))) {
+    const read = readClues(query.words);
+    if (read.clues.length) {
+      const nameOnly: Query = read.name.length ? { kind: "name", words: read.name } : { kind: "empty" };
+      const spacedName = respace(nameOnly);
+      const named = findAll(index, nameOnly, spacedName, matcher);
+      if (named.length) {
+        clues = read.clues;
+        query = nameOnly;
+        spaced = spacedName;
+        found = named.filter((r) => fitsClues(r.company, clues));
+        hiddenByClues = nameOnly.kind === "empty" ? 0 : named.length - found.length;
+      }
+    }
+  }
 
   // An option's number ignores its own group, so "Kerala 7" means "you'd see 7".
   const facets = {
     states: countBy(found, (c) => c.state, { statuses: filters.statuses }),
     statuses: countBy(found, (c) => c.status, { states: filters.states }),
   };
+  const filtering = Boolean(filters.states?.length || filters.statuses?.length || clues.length);
   if (query.kind === "empty" && !filtering) found = [];
   const results = found.filter((r) => passes(r.company, filters)).sort(compare);
   const hiddenByFilters = query.kind === "empty" ? 0 : found.length - results.length;
-  const closest = query.kind === "name" && !found.length ? findClosest(index, spaced, filters, matcher) : [];
-  return { query, results, hiddenByFilters, facets, closest };
+  const nothing = query.kind === "name" && !found.length && !clues.length;
+  const holds = (...rules: Rule[]) => found.filter((r) => rules.includes(r.rule)).length;
+  const exact = holds("name-exact", "former-exact") > 0;
+  return {
+    query, results, hiddenByFilters, facets, clues, hiddenByClues,
+    nameHistory: exact
+      ? { now: holds("name-exact"), before: holds("former-exact"), exact }
+      : { now: holds("name-same"), before: holds("former-same"), exact },
+    closest: nothing ? findClosest(index, spaced, filters, matcher) : [],
+  };
 }
 
 /** Up to five companies that match at least half of the identifying words. */
@@ -137,3 +178,5 @@ function findClosest(index: SearchIndex, words: string[], filters: Filters, matc
 export { loadCompanies } from "./load.ts";
 export { STATUSES, type Company, type Filters, type Status } from "./types.ts";
 export { isApproximate, isFormer } from "./explain.ts";
+export type { Clue } from "./clues.ts";
+export { sharedFacts, tellApartBy, type Fact } from "./identity.ts";

@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 test("misspelt name to company details and back", async ({ page }) => {
   await page.goto("/");
   await box(page).fill("zefirus helthcare");
-  await expect(page.getByRole("status")).toContainText("Nothing is spelt exactly like that");
+  await expect(page.getByRole("status")).toContainText("Showing 4 companies for “Zephyrus Healthcare”");
   await expect(rows(page)).toHaveCount(4);
   await rows(page).first().click();
   await expect(details(page)).toContainText("Zephyrus Healthcare Private Limited");
@@ -65,10 +65,29 @@ test("filters that hide every match say so and offer a way out", async ({ page }
   await expect(rows(page)).toHaveCount(7);
 });
 
-test("a state typed with the name becomes a filter", async ({ page }) => {
+test("places, years and statuses typed with the name are understood", async ({ page }) => {
   await page.goto("/?q=devgiri+chemicals+tamil+nadu");
-  await page.getByRole("button", { name: "Search “devgiri chemicals” in Tamil Nadu" }).click();
+  await expect(page.getByRole("status")).toContainText("2 companies for “devgiri chemicals” in Tamil Nadu");
   await expect(rows(page)).toHaveCount(2);
+  await page.goto("/?q=manthan+logistics+mumbai");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("“Mumbai” was read as Maharashtra");
+  await page.goto("/?q=manthan+logistics+gujarat");
+  await page.getByRole("button", { name: "Show all 7" }).click();
+  await expect(rows(page)).toHaveCount(7);
+});
+
+test("says how to tell twins apart, and warns about reused names", async ({ page }) => {
+  await page.goto("/?q=vasundhra+healthcare+pvt+ltd");
+  await expect(page.locator("[data-results] > li").first()).toContainText("The year tells them apart.");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("2 companies are called this now, and 1 used to be.");
+});
+
+test("a mistyped number marks the characters that differ", async ({ page }) => {
+  await page.goto("/?q=U52469TN2007PTC116033");
+  await expect(page.getByRole("status")).toContainText("No company has that exact number");
+  await expect(rows(page).first().locator("mark")).toHaveText(["3", "0"]);
+  await page.getByRole("button", { name: "Compare all 5 companies with this name" }).click();
+  await expect(page.locator("[data-results] > li").first().locator("[data-result]")).toHaveCount(5);
 });
 
 for (const [what, q, message] of [
@@ -122,14 +141,15 @@ test("copies the company number", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/?q=116303&company=U52469TN2007PTC116303");
   await page.getByRole("button", { name: "Copy number" }).click();
-  await expect(details(page)).toContainText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("U52469TN2007PTC116303");
+  await page.getByRole("button", { name: "Copy details" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Formerly: Udayan Chemicals Pvt Ltd\nCompany number: U52469TN2007PTC116303");
 });
 
 test("nothing scrolls sideways at any common width", async ({ page }) => {
   const long = "/?q=vasundhra+healthcare";
   for (const width of [320, 360, 390, 768, 1024, 1280, 1920])
-    for (const url of ["/", long, `${long}&company=U80635KL2019PTC169733`]) {
+    for (const url of ["/", "/?q=manthan+logistics+mumbai", long, `${long}&company=U80635KL2019PTC169733`]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(url);
       await page.waitForTimeout(250);
@@ -143,7 +163,7 @@ test("nothing scrolls sideways at any common width", async ({ page }) => {
 test("passes automated accessibility checks in both themes", async ({ page }) => {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    for (const url of ["/", "/?q=manthan+logistics&status=Active", "/?q=asdfghjkl", "/?q=indrayani&company=U28295RJ2014PTC169596"]) {
+    for (const url of ["/", "/?q=manthan+logistics&status=Active", "/?q=asdfghjkl", "/?q=vasundhra+healthcare+pvt+ltd", "/?q=manthan+logistics+mumbai", "/?q=zefirus+helthcare", "/?q=indrayani&company=U28295RJ2014PTC169596"]) {
       await page.goto(url);
       await page.waitForTimeout(300);
       const { violations } = await new AxeBuilder({ page }).analyze();

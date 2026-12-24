@@ -115,6 +115,19 @@ export function matchName(typed: string[], spaced: string[], key: NameKey, match
   return { how: typo ? "typo" : "part", cost } as const;
 }
 
+/** Which words of the name the typed words landed on, for highlighting. */
+export function matchedWords(typed: string[], key: NameKey, matcher: WordMatcher): string[] {
+  const core = coreWords(typed);
+  return (core.length ? core : typed).flatMap((t) => {
+    let best: { word: string; cost: number } | null = null;
+    for (const word of key.words) {
+      const cost = matcher(t, word)?.cost;
+      if (cost !== undefined && (!best || cost < best.cost)) best = { word, cost };
+    }
+    return best ? [best.word] : [];
+  });
+}
+
 /** How many of the typed words appear, for "closest" suggestions. */
 export function wordsFound(typed: string[], key: NameKey, matcher: WordMatcher): string[] {
   return coreWords(typed).filter((w) => w.length > 1 && key.words.some((k) => matcher(w, k)));

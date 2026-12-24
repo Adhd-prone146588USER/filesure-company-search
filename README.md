@@ -2,6 +2,8 @@
 
 Finds the right company among 600 made-up records by name, former name or company number, even when it is misspelt, and says why each result appeared.
 
+**Live:** https://filesure-company-search-beta.vercel.app
+
 ## Run it
 
 Needs Node 22.18 or newer.
@@ -27,6 +29,8 @@ Then open http://localhost:3000.
 | `src/lib/search/match.ts` | Matching rules, and `RANKING`, the order results appear in |
 | `src/lib/search/normalize.ts` | Treats "Pvt. Ltd." and "Private Limited" as the same |
 | `src/lib/search/classify.ts` | Decides whether the input is a name, a number or unusable |
+| `src/lib/search/clues.ts` | Reads places, years and statuses typed with a name |
+| `src/lib/search/identity.ts` | Works out what tells companies with one name apart |
 | `src/components/CompanySearch.tsx` | The page |
 | `src/components/Results.tsx` | The register: one name, one row per company |
 | `src/app/globals.css` | Colours for both themes |

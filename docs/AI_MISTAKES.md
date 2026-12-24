@@ -10,5 +10,7 @@ Real cases only. Each says who or what caught it.
 | 4 | The label "different ending" appeared when the person had typed no ending. | Claude reading real output | Reworded to "Matches registered name" |
 | 5 | On phones, the company number ran off the edge of the details panel. | Claude looking at a screenshot | The number gets its own line on phones; a test checks seven widths |
 | 6 | Screen readers were given different words from those on screen, which breaks voice control. | Automated accessibility test | The visible text is now what gets read |
+| 7 | Claude's first page found nothing for "devgiri chemicals tamil nadu", then asked the person to press a button to run the search it already knew was right. | Comparing the page with published search research | Places, years and statuses are read automatically |
+| 8 | The old-name notice was squeezed into half the width on phones. All tests passed. | Claude looking at a screenshot | Moved below the count, at full width |
 
 Still needed: a mistake that Sarvesh finds himself while trying the page.

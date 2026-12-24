@@ -7,7 +7,9 @@ export const metadata: Metadata = {
   title: "Company search | FileSure",
   description: "Find a company by its name, former name or company number, even if the spelling is off.",
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1,
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0f1c25" }],
+};
 
 // Runs before the first paint, so the page never flashes the wrong theme.
 const beforePaint = `(function(){var d=document.documentElement,t;try{t=localStorage.getItem("theme")}catch(e){}

@@ -16,7 +16,7 @@ export function Details({ company: c, index, onOpen }: Props) {
       <p className="mt-2"><StatusText status={c.status} /></p>
 
       <dl className="mt-6 divide-y divide-line border-y border-line">
-        <Fact term="Company number" wide><CopyNumber number={c.number} /></Fact>
+        <Fact term="Company number" wide><CompanyNumber number={c.number} /></Fact>
         <Fact term="State">{c.state}</Fact>
         <Fact term="Incorporated">{longDate(c.incorporated)}</Fact>
         <Fact term="Paid-up capital">
@@ -24,6 +24,7 @@ export function Details({ company: c, index, onOpen }: Props) {
         </Fact>
         <Fact term="Former name">{c.formerName ?? <span className="text-soft">None on record</span>}</Fact>
       </dl>
+      <CopyButtons company={c} />
 
       <Others title={`${twins.length === 1 ? "Another company has" : `${twins.length} other companies have`} this name`} companies={twins} onOpen={onOpen} />
       <Others title="Using its former name today" companies={nowUsing} onOpen={onOpen} />
@@ -42,25 +43,43 @@ function Fact({ term, wide, children }: { term: string; wide?: boolean; children
   );
 }
 
-function CopyNumber({ number }: { number: string }) {
-  const [said, setSaid] = useState("");
-  async function copy() {
+/** The identity in a form that can go straight into an email or a note. */
+export const asText = (c: Company) =>
+  [
+    c.name,
+    c.formerName && `Formerly: ${c.formerName}`,
+    `Company number: ${c.number}`,
+    `State: ${c.state}`,
+    `Incorporated: ${longDate(c.incorporated)}`,
+    `Status: ${c.status}`,
+  ].filter(Boolean).join("\n");
+
+function CopyButtons({ company }: { company: Company }) {
+  const [done, setDone] = useState<string | null>(null);
+  async function copy(what: string, text: string) {
     try {
-      await navigator.clipboard.writeText(number);
-      setSaid("Copied");
+      await navigator.clipboard.writeText(text);
+      setDone(what);
     } catch {
-      setSaid("Couldn’t copy. Select the number instead.");
+      setDone("failed");
     }
-    setTimeout(() => setSaid(""), 2500);
+    setTimeout(() => setDone(null), 2500);
   }
+  const button = (what: string, label: string, text: string) => (
+    <button onClick={() => copy(what, text)} className="flex h-11 grow items-center justify-center gap-2 rounded-lg border border-edge px-3 text-[0.9375rem] font-medium hover:bg-tint">
+      {done === what ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}{done === what ? "Copied" : label}
+    </button>
+  );
   return (
-    <>
-      <CompanyNumber number={number} />
-      <button onClick={copy} className="mt-1 flex h-9 items-center gap-1.5 text-sm font-medium text-action underline-offset-4 hover:underline">
-        {said === "Copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
-        <span aria-live="polite">{said || "Copy number"}</span>
-      </button>
-    </>
+    <div className="mt-4">
+      <div className="flex gap-2">
+        {button("number", "Copy number", company.number)}
+        {button("details", "Copy details", asText(company))}
+      </div>
+      <p role="status" className={done === "failed" ? "mt-2 text-sm" : "sr-only"}>
+        {done === "failed" ? "Couldn’t copy. Select the text instead." : done && "Copied"}
+      </p>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { editDistance } from "../src/lib/search/distance.ts";
-import { find, numbers } from "./helpers.ts";
+import { sharedFacts, tellApartBy, type Company } from "../src/lib/search/index.ts";
+import { companies, find, numbers } from "./helpers.ts";
 
 const top = (q: string) => find(q).results[0];
 
@@ -117,7 +118,7 @@ describe("unusual input", () => {
   test.each(["asdfghjkl", "qwerty zxcvb", "reliance industries"])("nothing for %s", (q) =>
     expect(find(q)).toMatchObject({ results: [], closest: [] }));
   test("one wrong word offers the closest companies, not a false match", () => {
-    const r = find("devgiri chemicals mumbai");
+    const r = find("devgiri chemicals group");
     expect(r.results).toEqual([]);
     expect(r.closest[0]).toMatchObject({ found: ["devgiri", "chemicals"], company: { name: "Devgiri Chemicals Private Limited" } });
   });
@@ -127,4 +128,46 @@ test("edit distance counts single-letter fixes", () => {
   expect(editDistance("agro", "agro", 2)).toBe(0);
   expect(editDistance("chemicals", "chemcials", 2)).toBe(1); // swap
   expect(editDistance("foods", "steels", 2)).toBe(Infinity); // gave up: too far
+});
+
+describe("clues typed with the name", () => {
+  test.each([
+    ["state", "devgiri chemicals tamil nadu", ["U82121TN2018PTC174117", "U52469TN2007PTC116303"]],
+    ["misspelt state", "zefirus helthcare karnatka", ["U94503KA2024PTC130140", "U29338KA2014PTC124523", "U24696KA2011PTC105754"]],
+    ["city", "manthan logistics in mumbai", ["U36240MH2012PTC125756"]],
+    ["year", "devgiri chemicals 2007", ["U52469TN2007PTC116303"]],
+    ["status", "manthan logistics maharashtra amalgamated", ["U36240MH2012PTC125756"]],
+  ])("%s: %s", (_, q, expected) => expect(numbers(q)).toEqual(expected));
+  test("a clue that fits nothing says so, and doesn't drop the name matches silently", () =>
+    expect(find("manthan logistics gujarat")).toMatchObject({ results: [], hiddenByClues: 7 }));
+  test("a clue alone lists companies", () => expect(numbers("kerala")).toHaveLength(52));
+  test("clues never change a search that already matches a name", () => {
+    for (const c of companies) expect(find(c.name).clues).toEqual([]);
+  });
+});
+
+describe("telling twins apart", () => {
+  test("picks the fewest facts", () => {
+    const named = (n: string) => companies.filter((c) => c.name === n);
+    expect(tellApartBy(named("Manthan Logistics Private Limited"))).toEqual(["year"]);
+    const indrayani = named("Indrayani Chemicals Private Limited");
+    expect(tellApartBy(indrayani)).toEqual(["year"]);
+    expect(sharedFacts(indrayani)).toEqual(["state"]);
+  });
+  test("the facts it names really do separate every group of twins", () => {
+    const value = { state: (c: Company) => c.state, year: (c: Company) => c.incorporated.slice(0, 4), status: (c: Company) => c.status };
+    for (const name of new Set(companies.map((c) => c.name))) {
+      const group = companies.filter((c) => c.name === name);
+      if (group.length < 2) continue;
+      const facts = tellApartBy(group);
+      expect(facts.length, name).toBeGreaterThan(0);
+      expect(new Set(group.map((c) => facts.map((f) => value[f](c)).join())).size, name).toBe(group.length);
+    }
+  });
+});
+
+test("name history counts who has the name now and who used to", () => {
+  expect(find("Vasundhra Healthcare Private Limited").nameHistory).toEqual({ now: 2, before: 1, exact: true });
+  expect(find("Quillon Foods Private Limited").nameHistory).toEqual({ now: 0, before: 1, exact: true });
+  expect(find("Quillon Trading Limited").nameHistory).toMatchObject({ now: 1, before: 0 });
 });

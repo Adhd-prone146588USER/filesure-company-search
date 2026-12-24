@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 import { year } from "@/lib/format";
-import type { Result } from "@/lib/search/index.ts";
-import { CompanyNumber, StatusText } from "./facts";
+import { isFormer, sharedFacts, tellApartBy, type Fact, type Result } from "@/lib/search/index.ts";
+import { CompanyNumber, NameText, StatusText } from "./facts";
 
-type Props = { results: Result[]; onOpen: (number: string) => void; hrefFor: (number: string) => string };
+type Props = { results: Result[]; typedNumber?: string; onOpen: (number: string) => void; hrefFor: (number: string) => string; onShowName: (name: string) => void };
 
 /** Puts neighbours with the same name and the same match reason together. */
 export function groupByName(results: Result[]): Result[][] {
@@ -21,9 +21,10 @@ const PAGE = 40;
 
 /**
  * The register. A shared name is written once, with one row per company beside
- * it, so the eye goes straight to what differs. Companies are never merged.
+ * it. The fact that separates them is stated and stands out; facts they all
+ * share step back. Companies are never merged.
  */
-export function Results({ results, onOpen, hrefFor }: Props) {
+export function Results({ results, typedNumber, onOpen, hrefFor, onShowName }: Props) {
   const [limit, setLimit] = useState(PAGE);
   const groups = groupByName(results);
   return (
@@ -33,7 +34,7 @@ export function Results({ results, onOpen, hrefFor }: Props) {
       </div>
       <ul data-results>
         {groups.slice(0, limit).map((group) => (
-          <Group key={group[0]!.company.number} group={group} onOpen={onOpen} hrefFor={hrefFor} />
+          <Group key={group[0]!.company.number} group={group} typedNumber={typedNumber} onOpen={onOpen} hrefFor={hrefFor} onShowName={onShowName} />
         ))}
       </ul>
       {groups.length > limit && (
@@ -45,22 +46,43 @@ export function Results({ results, onOpen, hrefFor }: Props) {
   );
 }
 
-function Group({ group, onOpen, hrefFor }: { group: Result[] } & Omit<Props, "results">) {
-  const { company, reason, rule, sharedName } = group[0]!;
+const FACT_WORDS: Record<Fact, string> = { state: "state", year: "year", status: "status" };
+
+/** "The year tells them apart." */
+function howToTellApart(facts: Fact[]): string {
+  if (!facts.length) return "Only the company number tells them apart.";
+  if (facts.length === 1) return `The ${FACT_WORDS[facts[0]!]} tells them apart.`;
+  return `Compare ${facts.map((f) => FACT_WORDS[f]).join(" and ")} together.`;
+}
+
+function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Result[] } & Omit<Props, "results">) {
+  const { company, reason, rule, sharedName, matchedWords } = group[0]!;
   const shown = group.length;
+  const twins = group.map((r) => r.company);
+  const deciding = shown > 1 ? tellApartBy(twins) : [];
+  const shared = shown > 1 ? sharedFacts(twins) : [];
+  const tone = (f: Fact) => (deciding.includes(f) ? "font-semibold" : shared.includes(f) ? "text-soft" : "");
   return (
     <li className="register-columns relative border-b border-line py-4 lg:py-3">
       <div className="mb-2 min-w-0 lg:mb-0 lg:py-1.5">
-        <h2 className="text-pretty font-semibold leading-snug [overflow-wrap:anywhere]">{company.name}</h2>
+        <h2 className="text-pretty font-semibold leading-snug [overflow-wrap:anywhere]"><NameText name={company.name} matched={isFormer(rule) ? [] : matchedWords} /></h2>
         {rule !== "browse" && <p className="mt-0.5 text-sm text-soft">{reason.split(":")[0]}</p>}
         {sharedName > 1 && (
-          <p className="mt-0.5 text-sm font-medium text-action">
-            {shown === sharedName ? `${sharedName} companies have this name` : `${shown} of ${sharedName} companies with this name`}
+          <p className="mt-0.5 text-pretty text-sm">
+            {shown === sharedName ? (
+              <span className="font-medium text-action">{sharedName} companies have this name.</span>
+            ) : (
+              // Finding one of several lookalikes is when a mistake is likeliest.
+              <button onClick={() => onShowName(company.name)} className="py-1 text-left font-medium text-action underline underline-offset-4">
+                Compare all {sharedName} companies with this name
+              </button>
+            )}{" "}
+            {shown > 1 && howToTellApart(deciding)}
           </p>
         )}
       </div>
       <ul className="register-facts content-start max-lg:-mx-3">
-        {group.map(({ company: c }) => (
+        {group.map(({ company: c, matchedWords: hits }) => (
           <li key={c.number} className="lg:col-span-full lg:grid lg:grid-cols-subgrid">
             <a
               href={hrefFor(c.number)}
@@ -72,12 +94,12 @@ function Group({ group, onOpen, hrefFor }: { group: Result[] } & Omit<Props, "re
               }}
               className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 hover:bg-tint focus-visible:bg-tint lg:col-span-full lg:-mx-3 lg:grid-cols-subgrid lg:py-1.5"
             >
-              <span><span className="sr-only">{c.name}, </span>{c.state}<span className="text-soft lg:hidden">, {year(c.incorporated)}</span></span>
-              <span className="hidden tabular-nums lg:block">{year(c.incorporated)}</span>
+              <span><span className="sr-only">{c.name}, </span><span className={tone("state")}>{c.state}</span><span className="lg:hidden"><span className="text-soft">, </span><span className={tone("year") || "text-soft"}>{year(c.incorporated)}</span></span></span>
+              <span className={`hidden tabular-nums lg:block ${tone("year")}`}>{year(c.incorporated)}</span>
               <StatusText status={c.status} />
-              <span className="col-span-2 lg:col-span-1"><CompanyNumber number={c.number} /></span>
+              <span className="col-span-2 lg:col-span-1"><CompanyNumber number={c.number} typed={typedNumber} /></span>
               {c.formerName && (
-                <span className="col-span-full text-sm text-soft">Formerly <span className="text-ink">{c.formerName}</span></span>
+                <span className="col-span-full text-sm text-soft">Formerly <span className="text-ink"><NameText name={c.formerName} matched={isFormer(rule) ? hits : []} /></span></span>
               )}
             </a>
           </li>

@@ -68,6 +68,11 @@
 
 /* The register: every row shares these columns, so facts line up for comparing. */
 @layer components {
+  mark.hit {
+    background: none; color: inherit;
+    text-decoration: underline 2px var(--brand); text-underline-offset: 3px;
+  }
+
   .register-columns { display: grid; column-gap: 1.25rem; }
   @media (min-width: 64rem) {
     .register-columns { grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem 9rem 13.5rem; }

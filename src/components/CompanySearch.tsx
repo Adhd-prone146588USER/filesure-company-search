@@ -2,12 +2,13 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { companyCount, shorten } from "@/lib/format";
-import { buildIndex, isApproximate, loadCompanies, search } from "@/lib/search/index.ts";
+import { buildIndex, loadCompanies, search } from "@/lib/search/index.ts";
 import { Details } from "./Details";
 import { ActiveFilters, FilterFields } from "./Filters";
 import { NoResults } from "./NoResults";
 import { Panel } from "./Panel";
 import { Results } from "./Results";
+import { Notes, Summary } from "./Summary";
 import { StartPage } from "./StartPage";
 import { read, write } from "./storage";
 import { ThemeButton } from "./ThemeButton";
@@ -39,7 +40,11 @@ export function CompanySearch({ csv }: { csv: string }) {
   const filterCount = state.states.length + state.statuses.length;
   const started = Boolean(state.q.trim() || filterCount);
   const company = companies.find((c) => c.number === state.company);
-  const approximate = results[0] && isApproximate(results[0].rule);
+
+  // Several searches in several tabs should be tellable apart too.
+  useEffect(() => {
+    document.title = `${company?.name ?? (state.q.trim() ? shorten(state.q.trim(), 40) : "Company search")} | FileSure`;
+  }, [company, state.q]);
 
   function remember() {
     const q = state.q.trim();
@@ -52,8 +57,8 @@ export function CompanySearch({ csv }: { csv: string }) {
     remember();
     update({ company: number });
   }
-  function searchFor(q: string, inStates = state.states) {
-    update({ q, states: inStates });
+  function searchFor(q: string) {
+    update({ q });
     input.current?.focus({ preventScroll: true });
     scrollTo({ top: 0 });
   }
@@ -140,24 +145,18 @@ export function CompanySearch({ csv }: { csv: string }) {
             )}
             <section ref={list} aria-label="Results" className={canFilter ? "" : "lg:col-span-2"}>
               <div className={canFilter ? "mb-4 flex min-h-11 items-center justify-between gap-4 lg:min-h-0" : "sr-only"}>
-                <p role="status" className="text-pretty [overflow-wrap:anywhere]">
-                  {approximate ? (
-                    <><span className="font-semibold">Nothing is spelt exactly like that.</span>{" "}
-                      <span className="text-soft">{results.length === 1 ? "1 company is" : `${results.length} companies are`} close.</span></>
-                  ) : (
-                    <><span className="font-semibold">{companyCount(results.length)}</span>
-                      {query.kind !== "empty" && results.length > 0 && <span className="text-soft"> for “{shorten(typed.trim(), 40)}”</span>}</>
-                  )}
-                </p>
+                <div role="status" className="text-pretty [overflow-wrap:anywhere]"><Summary outcome={outcome} typed={typed} /></div>
                 {canFilter && <button onClick={() => setFiltersOpen(true)} className="flex h-11 shrink-0 items-center gap-2 rounded-lg border border-edge px-4 font-medium lg:hidden">
                   <SlidersHorizontal size={17} aria-hidden />Filters{filterCount > 0 && ` (${filterCount})`}
                 </button>}
               </div>
+              <div aria-live="polite"><Notes outcome={outcome} /></div>
               <ActiveFilters state={state} onChange={update} />
               {results.length > 0 ? (
-                <Results key={typed} results={results} onOpen={open} hrefFor={hrefFor} />
+                <Results key={typed} results={results} typedNumber={query.kind === "number" ? query.text : undefined} onOpen={open} hrefFor={hrefFor}
+                  onShowName={(q) => { update({ q, states: [], statuses: [] }); scrollTo({ top: 0 }); }} />
               ) : (
-                <NoResults outcome={outcome} input={typed} states={states} onSearch={searchFor} onClearFilters={() => update({ states: [], statuses: [] })} />
+                <NoResults outcome={outcome} input={typed} onSearch={searchFor} onClearFilters={() => update({ states: [], statuses: [] })} />
               )}
             </section>
           </div>

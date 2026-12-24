@@ -17,14 +17,33 @@ export function StatusText({ status }: { status: Status }) {
   );
 }
 
-/** U52469 TN 2007 PTC 116303: the state, year and serial are what people compare. */
-export function CompanyNumber({ number }: { number: string }) {
+/** Which characters of `number` differ from what was typed, if they line up. */
+function differing(number: string, typed?: string): Set<number> {
+  if (typed?.length !== number.length || typed === number) return new Set();
+  return new Set([...number].flatMap((c, i) => (c === typed[i] ? [] : [i])));
+}
+
+/**
+ * U52469 TN 2007 PTC 116303: the state, year and serial are what people compare.
+ * When a number was mistyped, the characters that differ are marked.
+ */
+export function CompanyNumber({ number, typed }: { number: string; typed?: string }) {
+  const wrong = differing(number, typed);
+  const part = (from: number, to: number) =>
+    wrong.size === 0
+      ? number.slice(from, to)
+      : [...number.slice(from, to)].map((c, i) => (wrong.has(from + i) ? <mark key={i} className="hit">{c}</mark> : c));
   return (
     <span className="whitespace-nowrap tabular-nums text-soft">
-      {number.slice(0, 6)}
-      <span className="font-medium text-ink">{number.slice(6, 12)}</span>
-      {number.slice(12, 15)}
-      <span className="font-medium text-ink">{number.slice(15)}</span>
+      {part(0, 6)}<span className="font-medium text-ink">{part(6, 12)}</span>
+      {part(12, 15)}<span className="font-medium text-ink">{part(15, 21)}</span>
     </span>
   );
+}
+
+/** Marks the words of a name that the search matched. */
+export function NameText({ name, matched }: { name: string; matched: string[] }) {
+  if (!matched.length) return name;
+  return name.split(/([A-Za-z0-9]+)/).map((piece, i) =>
+    matched.includes(piece.toLowerCase()) ? <mark key={i} className="hit">{piece}</mark> : piece);
 }
