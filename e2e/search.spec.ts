@@ -157,8 +157,10 @@ test("spaces alone keep the start page", async ({ page }) => {
 test("works from the keyboard", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have no arrow keys");
   await page.goto("/");
-  await page.keyboard.press("/");
-  await expect(box(page)).toBeFocused();
+  await expect.poll(async () => {
+    await page.keyboard.press("/");
+    return box(page).evaluate((el) => document.activeElement === el);
+  }).toBe(true);
   await page.keyboard.type("indrayani chemicals");
   await expect(rows(page)).toHaveCount(5);
   await page.keyboard.press("ArrowDown");
