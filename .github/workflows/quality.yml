@@ -17,7 +17,7 @@ jobs:
   verify:
     name: Typecheck, unit tests and browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -42,6 +42,28 @@ jobs:
 
       - name: Run production browser tests
         run: npm run test:browser
+
+      - name: Wait for the Vercel pull-request preview
+        if: github.event_name == 'pull_request'
+        env:
+          LIVE_BASE_URL: https://filesure-company-search-git-automat-aa595b-adhd-prone146588user.vercel.app
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error "$LIVE_BASE_URL" --output /dev/null; then
+              echo "Preview is responding."
+              exit 0
+            fi
+            echo "Preview not ready yet (attempt $attempt/30)."
+            sleep 10
+          done
+          echo "Preview did not become ready within five minutes."
+          exit 1
+
+      - name: Test the deployed Vercel preview
+        if: github.event_name == 'pull_request'
+        env:
+          LIVE_BASE_URL: https://filesure-company-search-git-automat-aa595b-adhd-prone146588user.vercel.app
+        run: npx playwright test --config=playwright.live.config.ts
 
       - name: Upload Playwright report on failure
         if: failure()
