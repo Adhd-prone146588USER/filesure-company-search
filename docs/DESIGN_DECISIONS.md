@@ -1,0 +1,239 @@
+# FileSure --- Design Decisions
+
+This document records the product rationale, alternatives, trade-offs
+and validation plan. Update it when implementation decisions are made.
+Do not record an idea as implemented until it is actually shipped.
+
+## 1. Overall design direction
+
+**Selected direction:** Stripe × Linear × premium corporate registry.
+
+Borrow principles, not visual copies: - Stripe: trust, clarity, polished
+information presentation. - Linear: restrained UI, spacing,
+keyboard-friendly interactions. - Corporate registries: clear
+identifiers, status and entity distinctions. - Search products such as
+Algolia: relevance, typo tolerance and match diagnostics. - Raycast:
+optional keyboard-first efficiency.
+
+Avoid generic AI-dashboard patterns, excessive gradients, decorative
+motion and dense terminal-like layouts.
+
+## 2. Signature decision: identity-first, explainable search
+
+### Problem
+
+A name string is not a unique legal identity. The supplied CSV contains
+600 distinct company numbers but only 424 distinct current names. Some
+current names occur multiple times, and 29 distinct former-name strings
+overlap with current names in the dataset.
+
+### Decision
+
+Design results around the legal entity, not just the matching text. Keep
+records separate and expose the company number, state and status
+prominently. Explain whether a result matched through its current name,
+former name, company number or approximate spelling.
+
+### Alternatives considered
+
+-   Simple list of matching names.
+-   Group duplicate names into one result.
+-   Identity-first results with explicit match explanations.
+
+### Why selected
+
+The assignment explicitly requires users to distinguish similar
+companies. Unique company numbers and contextual attributes provide
+concrete disambiguation. Match explanations make ranking more
+transparent.
+
+### Trade-offs
+
+-   Results may contain more information than a minimal search list.
+-   Explanations add implementation and testing work.
+-   Poorly implemented explanations could reduce trust.
+
+### Validation
+
+Use repeated-name records and historical/current-name overlaps from the
+real CSV. Verify that each record remains distinct and each explanation
+accurately describes the matching path.
+
+## 3. Historical-name discovery
+
+### Problem
+
+Users may remember a company's former name rather than its current
+registered name.
+
+### Decision
+
+Search the `old_name` field as a first-class search attribute. When it
+matches, display the current name prominently and label the historical
+name clearly.
+
+### Trade-offs
+
+A former name may also appear as another record's current name. The
+search engine must preserve both candidate records and explain which
+field matched.
+
+### Validation
+
+Test exact and fuzzy historical-name queries, including the 29
+former/current-name overlaps found in the dataset.
+
+## 4. Adaptive search
+
+### Decision
+
+Classify query intent where practical: - Company-number-like query. -
+Current-name match. - Former-name match. - Approximate name query. -
+Broad or ambiguous query.
+
+Use classification to improve ranking and explanations, not to hide
+plausible results.
+
+### Trade-off
+
+Over-classification can incorrectly assume intent. Keep the behavior
+explainable and provide sensible fallback matching.
+
+### Validation
+
+Test identifiers, short names, broad names, typos, former names and
+mixed queries.
+
+## 5. Responsive result transformation
+
+### Decision
+
+Use a desktop table or structured list where it improves scanning. On
+mobile, transform records into purpose-designed cards rather than
+compressing the desktop table.
+
+### Why
+
+The assignment explicitly evaluates phone and laptop usability. Mobile
+should preserve the task and information hierarchy, not merely shrink
+the layout.
+
+### Validation
+
+Test at narrow phone widths, tablet widths and desktop widths. Check tap
+targets, text wrapping, filters, detail views and horizontal overflow.
+
+## 6. Light and dark themes
+
+### Decision
+
+Provide both themes with a visible manual switcher. Respect system
+preference initially and persist a manual choice.
+
+### Trade-off
+
+Every component, status colour, border, focus state and empty state
+needs QA in both themes.
+
+### Validation
+
+Check contrast, focus visibility, selected/hover/disabled states and
+consistency across themes.
+
+## 7. Search ranking
+
+### Initial hypothesis
+
+Exact company number \> exact current name \> exact former name \>
+strong partial match \> typo-tolerant match.
+
+This hierarchy is provisional. Actual ranking must account for query
+intent, match quality and ambiguity. Do not use a rigid ordering if
+tests show it produces poor results.
+
+### Validation
+
+Build a labelled test set from actual CSV records and manually inspect
+top results for representative queries. Record ranking changes and why
+they were made.
+
+## 8. Information density
+
+### Decision
+
+Show the minimum information needed to distinguish records in the result
+list: current name, company number, state, status and relevant match
+context. Put additional available fields in a detail view.
+
+### Trade-off
+
+Progressive disclosure reduces clutter but can hide information users
+need. Test with realistic tasks and keep key disambiguating attributes
+visible.
+
+## 9. Data integrity
+
+### Decision
+
+The CSV is the sole source of company facts. Display only supplied
+fields or clearly labelled calculations. Do not fabricate directors,
+filings, financial statements, shareholders or other unavailable
+records.
+
+### Validation
+
+Check rendered company details against source rows and test null
+former-name handling.
+
+## 10. Decision log template
+
+For each new major decision, append:
+
+### \[Decision title\]
+
+-   **Date:**
+-   **Problem:**
+-   **Options considered:**
+-   **Decision:**
+-   **Rationale:**
+-   **Trade-offs:**
+-   **Implementation status:** Proposed / In progress / Implemented /
+    Validated
+-   **Evidence or tests:**
+
+## 11. Incorporation year on every result
+
+-   **Date:** 24 December 2026
+-   **Problem:** 8 pairs of companies share a name, state and status.
+-   **Options considered:** rely on the company number; show the year; show capital.
+-   **Decision:** show the incorporation year. This supersedes section 8.
+-   **Rationale:** it separates all 8 pairs and is easier to compare than a 21-character number.
+-   **Trade-offs:** one more item on each result.
+-   **Implementation status:** proven in the data, not yet in the interface.
+-   **Evidence or tests:** `tests/data.test.ts`.
+
+## 12. Ranking by named rules, not a similarity score
+
+-   **Date:** 24 December 2026
+-   **Problem:** every result must say truthfully why it appeared.
+-   **Options considered:** Fuse.js; a weighted score; an ordered list of rules.
+-   **Decision:** an ordered list, `RANKING` in `src/lib/search/match.ts`.
+-   **Rationale:** the label comes from the rule that matched, so the two cannot disagree. Moving a line changes the ranking.
+-   **Trade-offs:** we maintain the matching code ourselves instead of using a library.
+-   **Implementation status:** Implemented and tested.
+-   **Evidence or tests:** `tests/search.test.ts`, `tests/every-company.test.ts`.
+
+## 13. Spelling guesses only when nothing matches as typed
+
+-   **Date:** 24 December 2026
+-   **Problem:** approximate matches beside real ones look equally valid.
+-   **Decision:** hide approximate matches when any proper match exists.
+-   **Trade-offs:** if a typo happens to be part of another real name, the intended company is not offered.
+-   **Implementation status:** Implemented and tested.
+
+## 14. Identical names stay together
+
+-   **Date:** 24 December 2026
+-   **Decision:** within one rule and closeness, sort by name, then active companies, then newest.
+-   **Rationale:** putting all active companies first in a broad search scatters near-twins, which makes them harder to compare.
+-   **Implementation status:** Implemented and tested.
