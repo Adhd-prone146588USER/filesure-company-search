@@ -3,7 +3,7 @@
 **Updated:** 24 December 2026. **Deadline:** Sunday 27 December 2026, 11:59 pm IST.
 
 ## Now
-Live at https://filesure-company-search-beta.vercel.app. Vercel redeploys on every push to `main`.
+Live at https://filesure-company-search-beta.vercel.app. Vercel redeploys on every push to `main`. It missed one push on 24 December, so check the live site after pushing; if it is old, use Redeploy in Vercel.
 
 ## Architecture
 - `src/lib/search`: the engine. `load` -> `normalize` -> `classify` -> `match` (rules and ranking) -> `clues` (places, years, statuses) -> `identity` (what tells twins apart) -> `explain` -> `index` (search, filters, sorting). No React.
