@@ -209,7 +209,7 @@ For each new major decision, append:
 -   **Decision:** show the incorporation year. This supersedes section 8.
 -   **Rationale:** it separates all 8 pairs and is easier to compare than a 21-character number.
 -   **Trade-offs:** one more item on each result.
--   **Implementation status:** proven in the data, not yet in the interface.
+-   **Implementation status:** Implemented and tested.
 -   **Evidence or tests:** `tests/data.test.ts`.
 
 ## 12. Ranking by named rules, not a similarity score
@@ -237,3 +237,27 @@ For each new major decision, append:
 -   **Decision:** within one rule and closeness, sort by name, then active companies, then newest.
 -   **Rationale:** putting all active companies first in a broad search scatters near-twins, which makes them harder to compare.
 -   **Implementation status:** Implemented and tested.
+
+## 15. The register: one name, one row per company
+
+-   **Date:** 24 December 2026
+-   **Problem:** 308 of 600 companies share a name, so ordinary results repeat it and hide what differs.
+-   **Options considered:** a card per company; merging duplicates; writing the name once with a row per company.
+-   **Decision:** write the name once. State, year, status and number line up beside it, and each row opens its own company.
+-   **Rationale:** people choosing between twins compare facts, not names.
+-   **Trade-offs:** grouping applies only to neighbours with the same name and match reason, so a name can appear under two reasons.
+-   **Implementation status:** Implemented and tested (`src/components/Results.tsx`).
+
+## 16. The browser's own dialog instead of shadcn/ui
+
+-   **Date:** 24 December 2026
+-   **Decision:** use `<dialog>` for company details and phone filters.
+-   **Rationale:** it handles focus, Escape and the background already, with no extra packages to explain.
+-   **Trade-offs:** we style it ourselves.
+-   **Implementation status:** Implemented and tested.
+
+## 17. Left out on purpose
+
+-   **Date:** 24 December 2026
+-   **Search suggestions:** results already update on every key, so a second list would compete with them.
+-   **Ranking diagnostics page:** useful to us, not to a CA or lawyer. `npm run try` covers it.

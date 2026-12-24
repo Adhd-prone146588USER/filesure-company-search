@@ -1,0 +1,108 @@
+"use client";
+import { Check, Copy } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { fullRupees, longDate, shortRupees, year } from "@/lib/format";
+import { companiesNamed, type Company, type SearchIndex } from "@/lib/search/index.ts";
+import { CompanyNumber, StatusText } from "./facts";
+
+type Props = { company: Company; index: SearchIndex; onOpen: (number: string) => void };
+
+export function Details({ company: c, index, onOpen }: Props) {
+  const twins = companiesNamed(index, c.name).filter((x) => x.number !== c.number);
+  const nowUsing = c.formerName ? companiesNamed(index, c.formerName) : [];
+  return (
+    <>
+      <h2 className="text-pretty text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">{c.name}</h2>
+      <p className="mt-2"><StatusText status={c.status} /></p>
+
+      <dl className="mt-6 divide-y divide-line border-y border-line">
+        <Fact term="Company number" wide><CopyNumber number={c.number} /></Fact>
+        <Fact term="State">{c.state}</Fact>
+        <Fact term="Incorporated">{longDate(c.incorporated)}</Fact>
+        <Fact term="Paid-up capital">
+          {shortRupees(c.paidUpCapital)} <span className="block text-sm text-soft">{fullRupees(c.paidUpCapital)}</span>
+        </Fact>
+        <Fact term="Former name">{c.formerName ?? <span className="text-soft">None on record</span>}</Fact>
+      </dl>
+
+      <Others title={`${twins.length === 1 ? "Another company has" : `${twins.length} other companies have`} this name`} companies={twins} onOpen={onOpen} />
+      <Others title="Using its former name today" companies={nowUsing} onOpen={onOpen} />
+      <NumberGuide number={c.number} />
+    </>
+  );
+}
+
+/** `wide` puts the value on its own line on phones; a company number needs the room. */
+function Fact({ term, wide, children }: { term: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`grid gap-x-3 gap-y-1 py-3 ${wide ? "sm:grid-cols-[8.5rem_1fr]" : "grid-cols-[8.5rem_1fr]"}`}>
+      <dt className="text-soft">{term}</dt>
+      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
+function CopyNumber({ number }: { number: string }) {
+  const [said, setSaid] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(number);
+      setSaid("Copied");
+    } catch {
+      setSaid("Couldn’t copy. Select the number instead.");
+    }
+    setTimeout(() => setSaid(""), 2500);
+  }
+  return (
+    <>
+      <CompanyNumber number={number} />
+      <button onClick={copy} className="mt-1 flex h-9 items-center gap-1.5 text-sm font-medium text-action underline-offset-4 hover:underline">
+        {said === "Copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+        <span aria-live="polite">{said || "Copy number"}</span>
+      </button>
+    </>
+  );
+}
+
+function Others({ title, companies, onOpen }: { title: string; companies: Company[]; onOpen: Props["onOpen"] }) {
+  if (!companies.length) return null;
+  return (
+    <section className="mt-7">
+      <h3 className="font-semibold">{title}</h3>
+      <ul className="mt-1">
+        {companies.map((c) => (
+          <li key={c.number}>
+            <button onClick={() => onOpen(c.number)}
+              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 text-left hover:bg-tint">
+              <span><span className="sr-only">{c.name}, </span>{c.state}, {year(c.incorporated)}</span><StatusText status={c.status} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The parts of a company number, which most people have never had explained. */
+function NumberGuide({ number }: { number: string }) {
+  const parts = [
+    [number[0], "Unlisted company"],
+    [number.slice(1, 6), "Industry code"],
+    [number.slice(6, 8), "State of registration"],
+    [number.slice(8, 12), "Year of incorporation"],
+    [number.slice(12, 15), number.slice(12, 15) === "PTC" ? "Private company" : "Public company"],
+    [number.slice(15), "Registration number"],
+  ];
+  return (
+    <details className="mt-7">
+      <summary className="flex min-h-11 cursor-pointer items-center font-medium text-action underline-offset-4 hover:underline">How to read this number</summary>
+      <dl className="mt-1 space-y-1.5">
+        {parts.map(([part, meaning]) => (
+          <div key={meaning} className="grid grid-cols-[5rem_1fr] gap-3">
+            <dt className="font-medium tabular-nums">{part}</dt><dd className="text-soft">{meaning}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}

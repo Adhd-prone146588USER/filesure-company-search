@@ -1,0 +1,153 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const box = (page: Page) => page.getByRole("textbox", { name: /company name/i });
+const rows = (page: Page) => page.locator("[data-result]");
+const details = (page: Page) => page.getByRole("dialog", { name: "Company details" });
+
+// Any browser error fails the test it happens in.
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => { throw e; });
+  page.on("console", (m) => { if (m.type() === "error") throw new Error(m.text()); });
+});
+
+test("misspelt name to company details and back", async ({ page }) => {
+  await page.goto("/");
+  await box(page).fill("zefirus helthcare");
+  await expect(page.getByRole("status")).toContainText("Nothing is spelt exactly like that");
+  await expect(rows(page)).toHaveCount(4);
+  await rows(page).first().click();
+  await expect(details(page)).toContainText("Zephyrus Healthcare Private Limited");
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
+  await expect(box(page)).toHaveValue("zefirus helthcare");
+});
+
+test("every example on the start page works", async ({ page }) => {
+  for (const q of ["zefirus helthcare", "Quillon Foods", "Indrayani Chemicals", "116303"]) {
+    await page.goto("/");
+    await page.getByRole("button", { name: q }).click();
+    await expect(rows(page).first()).toBeVisible();
+  }
+});
+
+test("companies that share a name are listed separately under it", async ({ page }) => {
+  await page.goto("/?q=manthan+logistics+pvt+ltd");
+  const group = page.locator("[data-results] > li").first();
+  await expect(group).toContainText("5 companies have this name");
+  await expect(group.locator("[data-result]")).toHaveCount(5);
+});
+
+test("an old name shows the current one", async ({ page }) => {
+  await page.goto("/?q=Quillon+Foods+Private+Limited");
+  await expect(page.locator("[data-results] > li").first()).toContainText("Indrayani Foods Private Limited");
+  await expect(rows(page).first()).toContainText("Formerly Quillon Foods Private Limited");
+});
+
+test("filters combine, survive a reload and clear", async ({ page, isMobile }) => {
+  await page.goto("/?q=manthan+logistics");
+  await expect(rows(page)).toHaveCount(7);
+  if (isMobile) await page.getByRole("button", { name: "Filters" }).click();
+  await page.getByRole("checkbox", { name: /^Telangana/ }).check();
+  await page.getByRole("checkbox", { name: /^Active/ }).check();
+  if (isMobile) await page.getByRole("button", { name: "Show 2 companies" }).click();
+  await expect(rows(page)).toHaveCount(2);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows(page)).toHaveCount(7);
+});
+
+test("filters that hide every match say so and offer a way out", async ({ page }) => {
+  await page.goto("/?q=manthan+logistics&state=Gujarat");
+  await expect(page.getByRole("heading", { name: "Your filters are hiding the matches" })).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Clear filters" }).last().click();
+  await expect(rows(page)).toHaveCount(7);
+});
+
+test("a state typed with the name becomes a filter", async ({ page }) => {
+  await page.goto("/?q=devgiri+chemicals+tamil+nadu");
+  await page.getByRole("button", { name: "Search “devgiri chemicals” in Tamil Nadu" }).click();
+  await expect(rows(page)).toHaveCount(2);
+});
+
+for (const [what, q, message] of [
+  ["nonsense", "asdfghjkl", /No company matches/],
+  ["symbols only", "!!! ???", /Type letters or numbers/],
+  ["unknown number", "U99999ZZ1900PTC999999", /No company has that number/],
+  ["very long text", "devgiri ".repeat(200), /too long to be a company name/],
+  ["one very long word", "x".repeat(119), /No company matches/],
+] as const)
+  test(`${what} explains itself and stays inside the screen`, async ({ page }) => {
+    await page.goto("/");
+    await box(page).fill(q);
+    await expect(page.getByRole("heading", { name: message })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+test("spaces alone keep the start page", async ({ page }) => {
+  await page.goto("/");
+  await box(page).fill("    ");
+  await expect(page.getByRole("heading", { name: "Try an example" })).toBeVisible();
+});
+
+test("works from the keyboard", async ({ page, isMobile }) => {
+  test.skip(isMobile, "phones have no arrow keys");
+  await page.goto("/");
+  await page.keyboard.press("/");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.type("indrayani chemicals");
+  await expect(rows(page)).toHaveCount(5);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(page).nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(details(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details(page)).toBeHidden();
+  await expect(rows(page).nth(1)).toBeFocused();
+});
+
+test("theme follows the device, then remembers the choice", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const theme = () => page.locator("html").getAttribute("data-theme");
+  expect(await theme()).toBe("dark");
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await page.reload();
+  expect(await theme()).toBe("light");
+});
+
+test("copies the company number", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/?q=116303&company=U52469TN2007PTC116303");
+  await page.getByRole("button", { name: "Copy number" }).click();
+  await expect(details(page)).toContainText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("U52469TN2007PTC116303");
+});
+
+test("nothing scrolls sideways at any common width", async ({ page }) => {
+  const long = "/?q=vasundhra+healthcare";
+  for (const width of [320, 360, 390, 768, 1024, 1280, 1920])
+    for (const url of ["/", long, `${long}&company=U80635KL2019PTC169733`]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(url);
+      await page.waitForTimeout(250);
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("body, main, dialog[open], dialog[open] dd, [data-result]")]
+          .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.tagName}: ${e.innerText.slice(0, 40)}`));
+      expect(wide, `${url} at ${width}px`).toEqual([]);
+    }
+});
+
+test("passes automated accessibility checks in both themes", async ({ page }) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const url of ["/", "/?q=manthan+logistics&status=Active", "/?q=asdfghjkl", "/?q=indrayani&company=U28295RJ2014PTC169596"]) {
+      await page.goto(url);
+      await page.waitForTimeout(300);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`), `${url} ${colorScheme}`).toEqual([]);
+    }
+  }
+});

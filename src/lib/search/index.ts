@@ -23,6 +23,8 @@ export type SearchOutcome = {
   results: Result[];
   /** Matches that exist but are removed by the filters. */
   hiddenByFilters: number;
+  /** How many matches each filter option would give, for the numbers beside it. */
+  facets: { states: Record<string, number>; statuses: Record<string, number> };
   /** Offered only when nothing matches: companies matching some of the words. */
   closest: { company: Company; found: string[] }[];
 };
@@ -71,6 +73,20 @@ const passes = (c: Company, f: Filters) =>
   (!f.states?.length || f.states.includes(c.state)) &&
   (!f.statuses?.length || f.statuses.includes(c.status));
 
+function countBy(found: Result[], key: (c: Company) => string, filters: Filters) {
+  const counts: Record<string, number> = {};
+  for (const { company } of found)
+    if (passes(company, filters)) counts[key(company)] = (counts[key(company)] ?? 0) + 1;
+  return counts;
+}
+
+/** Every company currently registered under this name, treating "Pvt Ltd" as "Private Limited". */
+export function companiesNamed(index: SearchIndex, name: string): Company[] {
+  const { full } = nameKey(name);
+  return index.entries.filter((e) => e.name.full === full).map((e) => e.company)
+    .sort((a, b) => b.incorporated.localeCompare(a.incorporated));
+}
+
 export function search(index: SearchIndex, input: string, filters: Filters = {}): SearchOutcome {
   const query = classify(input);
   const filtering = Boolean(filters.states?.length || filters.statuses?.length);
@@ -82,7 +98,7 @@ export function search(index: SearchIndex, input: string, filters: Filters = {})
   for (const entry of index.entries) {
     const match: Match | null =
       query.kind === "empty"
-        ? filtering ? { rule: "browse", cost: 0 } : null
+        ? { rule: "browse", cost: 0 }
         : matchEntry(entry, query, spaced, matcher);
     if (match)
       found.push({
@@ -95,10 +111,16 @@ export function search(index: SearchIndex, input: string, filters: Filters = {})
   // Guess at spelling only when nothing matches as typed.
   if (found.some((r) => !isApproximate(r.rule))) found = found.filter((r) => !isApproximate(r.rule));
 
+  // An option's number ignores its own group, so "Kerala 7" means "you'd see 7".
+  const facets = {
+    states: countBy(found, (c) => c.state, { statuses: filters.statuses }),
+    statuses: countBy(found, (c) => c.status, { states: filters.states }),
+  };
+  if (query.kind === "empty" && !filtering) found = [];
   const results = found.filter((r) => passes(r.company, filters)).sort(compare);
   const hiddenByFilters = query.kind === "empty" ? 0 : found.length - results.length;
   const closest = query.kind === "name" && !found.length ? findClosest(index, spaced, filters, matcher) : [];
-  return { query, results, hiddenByFilters, closest };
+  return { query, results, hiddenByFilters, facets, closest };
 }
 
 /** Up to five companies that match at least half of the identifying words. */
@@ -113,4 +135,5 @@ function findClosest(index: SearchIndex, words: string[], filters: Filters, matc
 }
 
 export { loadCompanies } from "./load.ts";
-export type { Company, Filters, Status } from "./types.ts";
+export { STATUSES, type Company, type Filters, type Status } from "./types.ts";
+export { isApproximate, isFormer } from "./explain.ts";

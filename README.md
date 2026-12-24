@@ -2,17 +2,23 @@
 
 Finds the right company among 600 made-up records by name, former name or company number, even when it is misspelt, and says why each result appeared.
 
-**Status:** the search engine is finished and tested. The web page is next.
-
-## Try it
+## Run it
 
 Needs Node 22.18 or newer.
 
 ```
 npm install
-npm test
-npm run try -- "zefirus helthcare"
+npm run dev
 ```
+
+Then open http://localhost:3000.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Engine tests, including a misspelling of every company |
+| `npm run test:browser` | Browser tests on laptop and phone sizes. Run `npx playwright install chromium` first |
+| `npm run try -- "zefirus helthcare"` | Search from the terminal |
+| `npm run build` | Builds the static site into `out/` |
 
 ## Where things are
 
@@ -21,5 +27,7 @@ npm run try -- "zefirus helthcare"
 | `src/lib/search/match.ts` | Matching rules, and `RANKING`, the order results appear in |
 | `src/lib/search/normalize.ts` | Treats "Pvt. Ltd." and "Private Limited" as the same |
 | `src/lib/search/classify.ts` | Decides whether the input is a name, a number or unusable |
-| `tests/every-company.test.ts` | Misspells all 600 companies and checks each is still found |
+| `src/components/CompanySearch.tsx` | The page |
+| `src/components/Results.tsx` | The register: one name, one row per company |
+| `src/app/globals.css` | Colours for both themes |
 | `docs/` | Specification, design decisions, AI mistakes and project state |

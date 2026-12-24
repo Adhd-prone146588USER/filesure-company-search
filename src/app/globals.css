@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Colours come from filesure.in: its purple, and the navy of its headings.
+   The purple is darkened for text and buttons so that it stays readable. */
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --raised: #ffffff;
+  --tint: #f7f4f9;
+  --line: #dde2e7;
+  --edge: #84909c;
+  --ink: #0f1c25;
+  --soft: #53626f;
+  --brand: #aa5fbc;
+  --action: #8a419d;
+  --on-action: #ffffff;
+  --active: #17704a;
+  --amalgamated: #2b5ca3;
+  --strike-off: #ad3327;
+  --liquidation: #855300;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f1c25;
+  --raised: #182934;
+  --tint: #182934;
+  --line: #2c404e;
+  --edge: #6f8797;
+  --ink: #edf2f5;
+  --soft: #a5b5c1;
+  --brand: #c98ad8;
+  --action: #d9a5e5;
+  --on-action: #2a1031;
+  --active: #6fd3a3;
+  --amalgamated: #93bdf5;
+  --strike-off: #f59a8e;
+  --liquidation: #ecbd6b;
+}
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-tint: var(--tint);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-brand: var(--brand);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-active: var(--active);
+  --color-amalgamated: var(--amalgamated);
+  --color-strike-off: var(--strike-off);
+  --color-liquidation: var(--liquidation);
+}
+
+@layer base {
+  html { scrollbar-gutter: stable; }
+  html:has(dialog[open]) { overflow: hidden; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); }
+  button, a, label, summary { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled) { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  /* A shared link opens on its results, without flashing the start page first. */
+  html[data-opening] main { visibility: hidden; }
+}
+
+/* The register: every row shares these columns, so facts line up for comparing. */
+@layer components {
+  .register-columns { display: grid; column-gap: 1.25rem; }
+  @media (min-width: 64rem) {
+    .register-columns { grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem 9rem 13.5rem; }
+    .register-facts { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; }
+  }
+  dialog.panel {
+    margin: auto 0 0; width: 100%; max-width: none; max-height: 88dvh;
+    border-radius: 1rem 1rem 0 0; background: var(--raised); color: var(--ink);
+    overscroll-behavior: contain;
+  }
+  dialog.panel::backdrop { background: rgb(9 18 25 / 0.5); }
+  @media (min-width: 48rem) {
+    dialog.panel {
+      margin: 0 0 0 auto; width: 28rem; height: 100dvh; max-height: none; border-radius: 0;
+      border-left: 1px solid var(--line);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.panel[open] { animation: panel-in 180ms ease-out; }
+    @keyframes panel-in { from { translate: var(--from, 0 3rem); opacity: 0; } }
+    @media (min-width: 48rem) { dialog.panel { --from: 3rem 0; } }
+  }
+}
