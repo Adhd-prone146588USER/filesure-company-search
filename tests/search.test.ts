@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { editDistance } from "../src/lib/search/distance.ts";
-import { sharedFacts, tellApartBy, type Company } from "../src/lib/search/index.ts";
-import { companies, find, numbers } from "./helpers.ts";
+import { formerlyNamed, sharedFacts, tellApartBy, type Company } from "../src/lib/search/index.ts";
+import { companies, find, index, numbers } from "./helpers.ts";
 
 const top = (q: string) => find(q).results[0];
 
@@ -147,23 +147,42 @@ describe("clues typed with the name", () => {
 });
 
 describe("telling twins apart", () => {
-  test("picks the fewest facts", () => {
-    const named = (n: string) => companies.filter((c) => c.name === n);
-    expect(tellApartBy(named("Manthan Logistics Private Limited"))).toEqual(["year"]);
-    const indrayani = named("Indrayani Chemicals Private Limited");
-    expect(tellApartBy(indrayani)).toEqual(["year"]);
-    expect(sharedFacts(indrayani)).toEqual(["state"]);
+  const groups = [...new Set(companies.map((c) => c.name))]
+    .map((name) => companies.filter((c) => c.name === name)).filter((g) => g.length > 1);
+  const year = (c: Company) => c.incorporated.slice(0, 4);
+  const separatedBy = (fact: (c: Company) => string) =>
+    groups.filter((g) => new Set(g.map(fact)).size === g.length).length;
+
+  test("the evidence for using state, then year, and not status", () => {
+    expect(groups).toHaveLength(132);
+    expect(separatedBy((c) => c.state)).toBe(106);
+    expect(separatedBy(year)).toBe(126);
+    expect(separatedBy((c) => c.status)).toBe(70);
+    expect(separatedBy((c) => c.state + year(c))).toBe(131);
   });
-  test("the facts it names really do separate every group of twins", () => {
-    const value = { state: (c: Company) => c.state, year: (c: Company) => c.incorporated.slice(0, 4), status: (c: Company) => c.status };
-    for (const name of new Set(companies.map((c) => c.name))) {
-      const group = companies.filter((c) => c.name === name);
-      if (group.length < 2) continue;
-      const facts = tellApartBy(group);
-      expect(facts.length, name).toBeGreaterThan(0);
-      expect(new Set(group.map((c) => facts.map((f) => value[f](c)).join())).size, name).toBe(group.length);
+  test("state when it is enough, then year, then only the number", () => {
+    const picks = groups.map((g) => tellApartBy(g).join("+"));
+    const count = (p: string) => picks.filter((x) => x === p).length;
+    expect({ state: count("state"), year: count("year"), numberOnly: count("") }).toEqual({ state: 106, year: 25, numberOnly: 1 });
+  });
+  test("the facts it names really do separate the group", () => {
+    const value = { state: (c: Company) => c.state, year };
+    for (const g of groups) {
+      const facts = tellApartBy(g);
+      if (facts.length) expect(new Set(g.map((c) => facts.map((f) => value[f](c)).join())).size, g[0]!.name).toBe(g.length);
     }
   });
+  test("differing only by status is not treated as telling them apart", () => {
+    const everline = groups.find((g) => g[0]!.name === "Everline Agro Private Limited")!;
+    expect(new Set(everline.map((c) => c.status)).size).toBe(2);
+    expect(tellApartBy(everline)).toEqual([]);
+    expect(sharedFacts(everline)).toEqual(["state", "year"]);
+  });
+});
+
+test("finds companies that used to have a name another company has now", () => {
+  expect(formerlyNamed(index, "Vasundhra Healthcare Private Limited").map((c) => c.number)).toEqual(["U42723KL2017PTC114385"]);
+  expect(formerlyNamed(index, "Rangoliya Steels Private Limited")).toHaveLength(3); // one is written "Pvt Ltd"
 });
 
 test("name history counts who has the name now and who used to", () => {

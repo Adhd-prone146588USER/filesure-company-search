@@ -117,6 +117,12 @@ function findAll(index: SearchIndex, query: Query, spaced: string[], matcher: Wo
   return found.some((r) => !isApproximate(r.rule)) ? found.filter((r) => !isApproximate(r.rule)) : found;
 }
 
+/** Companies that used to have this name and are now called something else. */
+export function formerlyNamed(index: SearchIndex, name: string): Company[] {
+  const { full } = nameKey(name);
+  return index.entries.filter((e) => e.former?.full === full).map((e) => e.company);
+}
+
 export function search(index: SearchIndex, input: string, filters: Filters = {}): SearchOutcome {
   let query = classify(input);
   const matcher = rememberingMatcher();

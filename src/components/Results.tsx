@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { year } from "@/lib/format";
 import { isFormer, sharedFacts, tellApartBy, type Fact, type Result } from "@/lib/search/index.ts";
-import { CompanyNumber, NameText, StatusText } from "./facts";
+import { CompanyNumber, NameText, Spoken, StatusText } from "./facts";
 
 type Props = { results: Result[]; search: string; typedNumber?: string; onOpen: (number: string) => void; hrefFor: (number: string) => string; onShowName: (name: string) => void };
 
@@ -35,7 +35,7 @@ export function Results({ results, search, typedNumber, onOpen, hrefFor, onShowN
       <div aria-hidden className="register-columns hidden border-b border-edge pb-2 text-sm text-soft xl:grid">
         <span>Company</span><span>State</span><span>Incorporated</span><span>Status</span><span>Company number</span>
       </div>
-      <ul data-results>
+      <ul role="list" data-results>
         {groups.slice(0, limit).map((group) => (
           <Group key={group[0]!.company.number} group={group} typedNumber={typedNumber} onOpen={onOpen} hrefFor={hrefFor} onShowName={onShowName} />
         ))}
@@ -49,17 +49,16 @@ export function Results({ results, search, typedNumber, onOpen, hrefFor, onShowN
   );
 }
 
-const FACT_WORDS: Record<Fact, string> = { state: "state", year: "year", status: "status" };
-
-/** "The year tells them apart." */
+/** States what differs. It stops short of saying which company is the right one. */
 function howToTellApart(facts: Fact[]): string {
-  if (!facts.length) return "Only the company number tells them apart.";
-  if (facts.length === 1) return `The ${FACT_WORDS[facts[0]!]} tells them apart.`;
-  return `Compare ${facts.map((f) => FACT_WORDS[f]).join(" and ")} together.`;
+  if (!facts.length) return "Same state and year, so only the company number separates them.";
+  if (facts.length === 2) return "Compare state and year together.";
+  return facts[0] === "state" ? "Each is in a different state." : "Each was incorporated in a different year.";
 }
 
 function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Result[] } & Omit<Props, "results" | "search">) {
   const { company, reason, rule, sharedName, matchedWords } = group[0]!;
+  const nameId = useId();
   const shown = group.length;
   const twins = group.map((r) => r.company);
   const deciding = shown > 1 ? tellApartBy(twins) : [];
@@ -68,7 +67,7 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
   return (
     <li className="register-columns relative border-b border-line py-4 xl:py-3">
       <div className="mb-2 min-w-0 xl:mb-0 xl:py-1.5">
-        <h2 className="text-pretty font-semibold leading-snug [overflow-wrap:anywhere]"><NameText name={company.name} matched={isFormer(rule) ? [] : matchedWords} /></h2>
+        <h2 id={nameId} className="text-pretty font-semibold leading-snug [overflow-wrap:anywhere]"><NameText name={company.name} matched={isFormer(rule) ? [] : matchedWords} /></h2>
         {rule !== "browse" && <p className="mt-0.5 text-sm text-soft">{reason.split(":")[0]}</p>}
         {sharedName > 1 && (
           <p className="mt-0.5 text-pretty text-sm">
@@ -80,11 +79,12 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
                 Compare all {sharedName} companies with this name
               </button>
             )}{" "}
-            {shown > 1 && howToTellApart(deciding)}
+            {/* Some may be filtered out, so advise only when all of them are here. */}
+            {shown > 1 && shown === sharedName && howToTellApart(deciding)}
           </p>
         )}
       </div>
-      <ul className="register-facts content-start max-xl:-mx-3">
+      <ul role="list" aria-labelledby={nameId} className="register-facts content-start max-xl:-mx-3">
         {group.map(({ company: c, matchedWords: hits }) => (
           <li key={c.number} className="xl:col-span-full xl:grid xl:grid-cols-subgrid">
             <a
@@ -97,12 +97,12 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
               }}
               className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 hover:bg-tint focus-visible:bg-tint xl:col-span-full xl:-mx-3 xl:grid-cols-subgrid xl:py-1.5"
             >
-              <span><span className="sr-only">{c.name}, </span><span className={tone("state")}>{c.state}</span><span className="xl:hidden"><span className="text-soft">, </span><span className={tone("year") || "text-soft"}>{year(c.incorporated)}</span></span></span>
-              <span className={`hidden tabular-nums xl:block ${tone("year")}`}>{year(c.incorporated)}</span>
-              <StatusText status={c.status} />
-              <span className="col-span-2 xl:col-span-1"><CompanyNumber number={c.number} typed={typedNumber} /></span>
+              <span><Spoken>{c.name}, state </Spoken><span className={tone("state")}>{c.state}</span><span className="xl:hidden"><span className="text-soft">, </span><Spoken>incorporated </Spoken><span className={tone("year") || "text-soft"}>{year(c.incorporated)}</span></span></span>
+              <span className={`hidden tabular-nums xl:block ${tone("year")}`}><Spoken>, incorporated </Spoken>{year(c.incorporated)}</span>
+              <span><Spoken>, status </Spoken><StatusText status={c.status} /></span>
+              <span className="col-span-2 xl:col-span-1"><Spoken>, company number </Spoken><CompanyNumber number={c.number} typed={typedNumber} /></span>
               {c.formerName && (
-                <span className="col-span-full text-sm text-soft">Formerly <span className="text-ink"><NameText name={c.formerName} matched={isFormer(rule) ? hits : []} /></span></span>
+                <span className="col-span-full text-sm text-soft"><Spoken>, </Spoken>Formerly <span className="text-ink"><NameText name={c.formerName} matched={isFormer(rule) ? hits : []} /></span></span>
               )}
             </a>
           </li>

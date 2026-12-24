@@ -14,5 +14,9 @@ Real cases only. Each says who or what caught it.
 | 8 | The old-name notice was squeezed into half the width on phones. All tests passed. | Claude looking at a screenshot | Moved below the count, at full width |
 | 9 | At about 1,000px wide, the company name was crushed to one word a line. Tests passed, because they only looked for sideways scrolling. | Claude opening the live site in another browser size | Columns start at 1,280px; a test now checks names at seven widths |
 | 10 | Pressing the down arrow right after typing could lose your place, because the list was rebuilt on each letter. | A keyboard test that passed twice, then failed. Repeating it 15 times confirmed a timing bug | The list is kept and only updated |
+| 11 | The page said "The status tells them apart" for two Everline Agro companies. Status changes over time, so it cannot confirm which company a document means. | Claude measuring each fact against the data, in a review the project owner asked for | Status is no longer used; the page says only the number separates them |
+| 12 | The old-name notice said to check the company number, without saying what to do if a document has none. Companies have had to print it only since April 2014. | Claude checking the law during the same review | The notice says state and year only narrow it down |
+| 13 | Company details warned about a reused name in one direction only. | Claude checking the same case from both sides | Details also list companies that used to have the name |
+| 14 | Screen readers read out a year and a number without saying what they were. The automated accessibility check had passed. | Claude reading what is announced for each row | Every value is labelled; a test checks all 600 companies |
 
-Still needed: a mistake that Sarvesh finds himself while trying the page.
+None of these was found by the project owner. Add an entry only when that really happens.

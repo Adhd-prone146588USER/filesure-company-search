@@ -2,14 +2,15 @@
 import { Check, Copy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { fullRupees, longDate, shortRupees, year } from "@/lib/format";
-import { companiesNamed, type Company, type SearchIndex } from "@/lib/search/index.ts";
-import { CompanyNumber, StatusText } from "./facts";
+import { companiesNamed, formerlyNamed, type Company, type SearchIndex } from "@/lib/search/index.ts";
+import { CompanyNumber, Spoken, StatusText } from "./facts";
 
 type Props = { company: Company; index: SearchIndex; onOpen: (number: string) => void };
 
 export function Details({ company: c, index, onOpen }: Props) {
   const twins = companiesNamed(index, c.name).filter((x) => x.number !== c.number);
   const nowUsing = c.formerName ? companiesNamed(index, c.formerName) : [];
+  const usedToHave = formerlyNamed(index, c.name).filter((x) => x.number !== c.number);
   return (
     <>
       <h2 className="text-pretty text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">{c.name}</h2>
@@ -27,6 +28,7 @@ export function Details({ company: c, index, onOpen }: Props) {
       <CopyButtons company={c} />
 
       <Others title={`${twins.length === 1 ? "Another company has" : `${twins.length} other companies have`} this name`} companies={twins} onOpen={onOpen} />
+      <Others title={`${usedToHave.length === 1 ? "Another company" : `${usedToHave.length} other companies`} used to have this name`} companies={usedToHave} showNames onOpen={onOpen} />
       <Others title="Using its former name today" companies={nowUsing} onOpen={onOpen} />
       <NumberGuide number={c.number} />
     </>
@@ -83,17 +85,21 @@ function CopyButtons({ company }: { company: Company }) {
   );
 }
 
-function Others({ title, companies, onOpen }: { title: string; companies: Company[]; onOpen: Props["onOpen"] }) {
+function Others({ title, companies, showNames, onOpen }: { title: string; companies: Company[]; showNames?: boolean; onOpen: Props["onOpen"] }) {
   if (!companies.length) return null;
   return (
     <section className="mt-7">
       <h3 className="font-semibold">{title}</h3>
-      <ul className="mt-1">
+      <ul role="list" className="mt-1">
         {companies.map((c) => (
           <li key={c.number}>
             <button onClick={() => onOpen(c.number)}
-              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 text-left hover:bg-tint">
-              <span><span className="sr-only">{c.name}, </span>{c.state}, {year(c.incorporated)}</span><StatusText status={c.status} />
+              className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-tint">
+              <span>
+                {showNames ? <span className="block font-medium">{c.name}</span> : <Spoken>{c.name}, </Spoken>}
+                <Spoken>{showNames && ", "}state </Spoken>{c.state}, <Spoken>incorporated </Spoken>{year(c.incorporated)}
+              </span>
+              <span><Spoken>, status </Spoken><StatusText status={c.status} /></span>
             </button>
           </li>
         ))}

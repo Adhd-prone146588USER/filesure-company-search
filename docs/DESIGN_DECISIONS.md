@@ -34,6 +34,9 @@ records separate and expose the company number, state and status
 prominently. Explain whether a result matched through its current name,
 former name, company number or approximate spelling.
 
+Where companies share a name, also say which fact differs between them.
+Sections 15, 18, 20 and 21 record how this developed; 21 is current.
+
 ### Alternatives considered
 
 -   Simple list of matching names.
@@ -271,7 +274,7 @@ For each new major decision, append:
 -   **Rationale:** Nielsen Norman Group and Baymard both advise stressing differences between similar options. We keep shared facts visible, because here they confirm identity.
 -   **Trade-offs:** a group is judged on the companies shown, so filters can change the advice.
 -   **Evidence or tests:** `tests/search.test.ts` proves the named facts separate every group of twins in the data.
--   **Implementation status:** Implemented and tested.
+-   **Implementation status:** Refined by section 21: status is no longer used, the wording states only what differs, and advice appears only when the whole group is showing.
 
 ## 19. Read places, years and statuses typed with a name
 
@@ -290,4 +293,28 @@ For each new major decision, append:
 -   **Problem:** an old document may name a company that is now called something else, while another company uses that name today.
 -   **Decision:** say how many companies have the name now and how many used to, and point to the number, which survives a name change.
 -   **Trade-offs:** the data has no name-change dates, so we cannot say which company a dated document means. We do not guess.
+-   **Implementation status:** Implemented and tested. Wording refined by section 21.
+
+## 21. Identity first: which facts to compare, and how sure to sound
+
+-   **Date:** 24 December 2026
+-   **Problem:** which facts best separate companies with one name, and does the page ever sound surer than the data allows?
+-   **Evidence:** 132 names are shared, by 308 companies. `tests/search.test.ts` reproduces these counts.
+
+| Facts known | Shared names fully separated, of 132 |
+|---|---|
+| State | 106 |
+| Year | 126 |
+| Status | 70 |
+| State and year | 131 |
+| Capital | 131 |
+| Full incorporation date | 132 |
+
+-   **Options considered:** year first, because it separates most; capital or full date, because they separate nearly all; state first; keeping status.
+-   **Decision:** state if it is enough, then year, then both, otherwise only the company number. Status is still shown but no longer used to separate. This gives state for 106 names, year for 25 and number only for 1.
+-   **Rationale:** a fact helps only if the person has it. The registered address, which gives the state, must appear on company letters and bills. Capital and an exact date are rarely to hand. Status changes over time, so an old document cannot confirm it, and dropping it affects one pair: two Everline Agro companies, both Gujarat 1987.
+-   **How sure to sound:** the page says what differs ("Each is in a different state"), not which company is right. It gives no advice when filters hide part of a group. The name notice says that without a number, state and year only narrow it down, because companies have had to print the number only since April 2014.
+-   **Both directions:** company details now also list companies that used to have this name, for people who arrive by link or number.
+-   **Trade-offs:** what people know is reasoned from the law and from how each role works, not from user research. In 5 of the 25 names separated by year, two of the years are only one apart, so a half-remembered year could mislead. A move to another state or a change of company type can change a company number, although a name change alone does not.
+-   **Accessibility:** every value is announced with its meaning, and each group of rows is a list named after the company. The visible design is unchanged.
 -   **Implementation status:** Implemented and tested.

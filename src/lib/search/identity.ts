@@ -1,22 +1,23 @@
 import type { Company } from "./types.ts";
 
-export type Fact = "state" | "year" | "status";
+/**
+ * Facts that can tell apart companies with the same name.
+ *
+ * State comes first because people usually have it: it is in the registered
+ * address on a company's paperwork. Status is left out on purpose. It changes
+ * over time, so it can't confirm which company a document means, and it would
+ * decide only 1 of the 132 shared names here.
+ */
+export type Fact = "state" | "year";
 const value: Record<Fact, (c: Company) => string> = {
   state: (c) => c.state,
   year: (c) => c.incorporated.slice(0, 4),
-  status: (c) => c.status,
 };
-
-/** Fewest facts first; among equals, the ones a person is likeliest to know. */
-const CHOICES: Fact[][] = [
-  ["state"], ["year"], ["status"],
-  ["state", "year"], ["state", "status"], ["year", "status"],
-  ["state", "year", "status"],
-];
+const CHOICES: Fact[][] = [["state"], ["year"], ["state", "year"]];
 
 /**
- * The smallest set of facts that gives every company in the group a different
- * answer. An empty list means only the company number can separate them.
+ * The fewest facts that give every company in the group a different answer.
+ * An empty list means only the company number can separate them.
  */
 export function tellApartBy(companies: Company[]): Fact[] {
   return CHOICES.find((facts) => {

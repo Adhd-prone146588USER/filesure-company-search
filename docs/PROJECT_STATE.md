@@ -12,8 +12,8 @@ Live at https://filesure-company-search-beta.vercel.app. Vercel redeploys on eve
 - Next.js builds a static site into `out/`. There is no server.
 
 ## Tests
-- `npm test`: 61 engine tests, including misspellings of all 600 companies.
-- `npm run test:browser`: 43 browser tests on laptop and phone sizes (1 skipped: arrow keys on a phone). They cover accessibility in both themes and seven screen widths.
+- `npm test`: 64 engine tests, including misspellings of all 600 companies.
+- `npm run test:browser`: 53 browser tests on laptop and phone sizes (1 skipped: arrow keys on a phone). They cover accessibility in both themes, seven screen widths, and what a screen reader is given for all 600 companies.
 
 ## Not tested
 Real phones, Safari, Firefox, and a person using a screen reader.
@@ -22,7 +22,7 @@ Real phones, Safari, Firefox, and a person using a screen reader.
 Sampled from a screenshot of filesure.in, so approximate and not official: purple `#aa5fbc`, ink `#0f1c25`.
 
 ## Next
-1. Sarvesh tries it on his phone and reports what feels wrong.
+1. Try the page on a real phone and record only what is actually found.
 2. Code walkthrough and live-change practice.
 
 ## Submission

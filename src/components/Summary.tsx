@@ -55,7 +55,7 @@ function NameHistory({ now, before, exact }: SearchOutcome["nameHistory"]) {
       {now
         ? <><span className="font-medium">{now === 1 ? "1 company is" : `${now} companies are`} {called} now, and {used}.</span> An older document could mean any of them.</>
         : <><span className="font-medium">No company is {called} now, but {used}.</span></>}{" "}
-      A company keeps its number when its name changes, so check the number.
+      A name change doesn’t change the company number, so match the number on your document. Without one, state and year only narrow it down.
     </p>
   );
 }

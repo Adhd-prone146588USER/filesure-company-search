@@ -78,14 +78,58 @@ test("places, years and statuses typed with the name are understood", async ({ p
 
 test("says how to tell twins apart, and warns about reused names", async ({ page }) => {
   await page.goto("/?q=vasundhra+healthcare+pvt+ltd");
-  await expect(page.locator("[data-results] > li").first()).toContainText("The year tells them apart.");
+  await expect(page.locator("[data-results] > li").first()).toContainText("Each was incorporated in a different year.");
   await expect(page.getByRole("region", { name: "Results" })).toContainText("2 companies are called this now, and 1 used to be.");
+});
+
+test("admits when only the company number separates two companies", async ({ page }) => {
+  await page.goto("/?q=everline+agro+private+limited");
+  await expect(page.locator("[data-results] > li").first()).toContainText("Same state and year, so only the company number separates them.");
+});
+
+test("gives no advice about a group that is only partly shown", async ({ page }) => {
+  await page.goto("/?q=manthan+logistics+private+limited&status=Amalgamated");
+  const group = page.locator("[data-results] > li").first();
+  await expect(group).toContainText("Compare all 5 companies with this name");
+  await expect(group).not.toContainText("Each ");
+});
+
+test("details warn that another company used to have the name", async ({ page }) => {
+  await page.goto("/?company=U80635KL2019PTC169733");
+  await expect(details(page)).toContainText("Another company used to have this name");
+  await details(page).getByRole("button", { name: /Westbrooke Foods/ }).click();
+  await expect(details(page).getByRole("heading", { level: 2 })).toHaveText("Westbrooke Foods Private Limited");
+});
+
+test("a screen reader hears what every value means, for all 600 companies", async ({ page }) => {
+  const heard = new Set<string>();
+  for (const status of ["Active", "Amalgamated", "Strike Off", "Under Liquidation"]) {
+    await page.goto(`/?status=${encodeURIComponent(status)}`);
+    const more = page.getByRole("button", { name: "Show more companies" });
+    await expect(rows(page).first()).toBeVisible();
+    while (await more.isVisible()) await more.click();
+    const tree = await page.locator("[data-results]").ariaSnapshot();
+    for (const [, raw] of tree.matchAll(/- link "(.+?)"/g)) {
+      // Browsers add a space around visually hidden text. It is never spoken.
+      const name = raw!.replaceAll(" ,", ",");
+      expect(name).toMatch(/^.+ Limited, state [A-Z][A-Za-z ]+, incorporated \d{4}, status [A-Z][A-Za-z ]+, company number U\d{5}[A-Z]{2}\d{4}P[TL]C\d{6}(, Formerly .+)?$/);
+      heard.add(name.match(/U\d{5}[A-Z]{2}\d{4}P[TL]C\d{6}/)![0]);
+    }
+  }
+  expect(heard.size).toBe(600);
+});
+
+test("rows belong to a list named after their company name", async ({ page }) => {
+  await page.goto("/?q=manthan+logistics+private+limited");
+  const group = page.getByRole("list", { name: "Manthan Logistics Private Limited", exact: true });
+  await expect(group.getByRole("listitem")).toHaveCount(5);
 });
 
 test("a mistyped number marks the characters that differ", async ({ page }) => {
   await page.goto("/?q=U52469TN2007PTC116033");
   await expect(page.getByRole("status")).toContainText("No company has that exact number");
   await expect(rows(page).first().locator("mark")).toHaveText(["3", "0"]);
+  await expect(rows(page).first()).toContainText("differs from what you typed at characters 19 and 20");
   await page.getByRole("button", { name: "Compare all 5 companies with this name" }).click();
   await expect(page.locator("[data-results] > li").first().locator("[data-result]")).toHaveCount(5);
 });
