@@ -74,7 +74,8 @@
   }
 
   .register-columns { display: grid; column-gap: 1.25rem; }
-  @media (min-width: 64rem) {
+  /* Below this, five columns beside the filters would crush the name. */
+  @media (min-width: 80rem) {
     .register-columns { grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem 9rem 13.5rem; }
     .register-facts { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; }
   }

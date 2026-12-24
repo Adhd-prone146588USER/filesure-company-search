@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Company search | FileSure",
+  // The title is set in CompanySearch, because it follows the search.
   description: "Find a company by its name, former name or company number, even if the spelling is off.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1,

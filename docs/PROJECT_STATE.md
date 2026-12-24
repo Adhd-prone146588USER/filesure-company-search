@@ -13,7 +13,7 @@ Live at https://filesure-company-search-beta.vercel.app. Vercel redeploys on eve
 
 ## Tests
 - `npm test`: 61 engine tests, including misspellings of all 600 companies.
-- `npm run test:browser`: 39 browser tests on laptop and phone sizes (1 skipped: arrow keys on a phone). They cover accessibility in both themes and seven screen widths.
+- `npm run test:browser`: 43 browser tests on laptop and phone sizes (1 skipped: arrow keys on a phone). They cover accessibility in both themes and seven screen widths.
 
 ## Not tested
 Real phones, Safari, Firefox, and a person using a screen reader.

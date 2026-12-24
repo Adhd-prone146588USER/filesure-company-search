@@ -4,7 +4,7 @@ import { year } from "@/lib/format";
 import { isFormer, sharedFacts, tellApartBy, type Fact, type Result } from "@/lib/search/index.ts";
 import { CompanyNumber, NameText, StatusText } from "./facts";
 
-type Props = { results: Result[]; typedNumber?: string; onOpen: (number: string) => void; hrefFor: (number: string) => string; onShowName: (name: string) => void };
+type Props = { results: Result[]; search: string; typedNumber?: string; onOpen: (number: string) => void; hrefFor: (number: string) => string; onShowName: (name: string) => void };
 
 /** Puts neighbours with the same name and the same match reason together. */
 export function groupByName(results: Result[]): Result[][] {
@@ -24,12 +24,15 @@ const PAGE = 40;
  * it. The fact that separates them is stated and stands out; facts they all
  * share step back. Companies are never merged.
  */
-export function Results({ results, typedNumber, onOpen, hrefFor, onShowName }: Props) {
-  const [limit, setLimit] = useState(PAGE);
+export function Results({ results, search, typedNumber, onOpen, hrefFor, onShowName }: Props) {
+  // A new search starts from the top again. The list itself is kept, because
+  // rebuilding it would drop keyboard focus from the row the person is on.
+  const [more, setMore] = useState({ search, limit: PAGE });
+  const limit = more.search === search ? more.limit : PAGE;
   const groups = groupByName(results);
   return (
     <>
-      <div aria-hidden className="register-columns hidden border-b border-edge pb-2 text-sm text-soft lg:grid">
+      <div aria-hidden className="register-columns hidden border-b border-edge pb-2 text-sm text-soft xl:grid">
         <span>Company</span><span>State</span><span>Incorporated</span><span>Status</span><span>Company number</span>
       </div>
       <ul data-results>
@@ -38,7 +41,7 @@ export function Results({ results, typedNumber, onOpen, hrefFor, onShowName }: P
         ))}
       </ul>
       {groups.length > limit && (
-        <button onClick={() => setLimit(limit + PAGE)} className="mt-6 h-11 w-full rounded-lg border border-edge font-medium hover:bg-tint sm:w-auto sm:px-5">
+        <button onClick={() => setMore({ search, limit: limit + PAGE })} className="mt-6 h-11 w-full rounded-lg border border-edge font-medium hover:bg-tint sm:w-auto sm:px-5">
           Show more companies
         </button>
       )}
@@ -55,7 +58,7 @@ function howToTellApart(facts: Fact[]): string {
   return `Compare ${facts.map((f) => FACT_WORDS[f]).join(" and ")} together.`;
 }
 
-function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Result[] } & Omit<Props, "results">) {
+function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Result[] } & Omit<Props, "results" | "search">) {
   const { company, reason, rule, sharedName, matchedWords } = group[0]!;
   const shown = group.length;
   const twins = group.map((r) => r.company);
@@ -63,8 +66,8 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
   const shared = shown > 1 ? sharedFacts(twins) : [];
   const tone = (f: Fact) => (deciding.includes(f) ? "font-semibold" : shared.includes(f) ? "text-soft" : "");
   return (
-    <li className="register-columns relative border-b border-line py-4 lg:py-3">
-      <div className="mb-2 min-w-0 lg:mb-0 lg:py-1.5">
+    <li className="register-columns relative border-b border-line py-4 xl:py-3">
+      <div className="mb-2 min-w-0 xl:mb-0 xl:py-1.5">
         <h2 className="text-pretty font-semibold leading-snug [overflow-wrap:anywhere]"><NameText name={company.name} matched={isFormer(rule) ? [] : matchedWords} /></h2>
         {rule !== "browse" && <p className="mt-0.5 text-sm text-soft">{reason.split(":")[0]}</p>}
         {sharedName > 1 && (
@@ -81,9 +84,9 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
           </p>
         )}
       </div>
-      <ul className="register-facts content-start max-lg:-mx-3">
+      <ul className="register-facts content-start max-xl:-mx-3">
         {group.map(({ company: c, matchedWords: hits }) => (
-          <li key={c.number} className="lg:col-span-full lg:grid lg:grid-cols-subgrid">
+          <li key={c.number} className="xl:col-span-full xl:grid xl:grid-cols-subgrid">
             <a
               href={hrefFor(c.number)}
               data-result
@@ -92,12 +95,12 @@ function Group({ group, typedNumber, onOpen, hrefFor, onShowName }: { group: Res
                 e.preventDefault();
                 onOpen(c.number);
               }}
-              className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 hover:bg-tint focus-visible:bg-tint lg:col-span-full lg:-mx-3 lg:grid-cols-subgrid lg:py-1.5"
+              className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 hover:bg-tint focus-visible:bg-tint xl:col-span-full xl:-mx-3 xl:grid-cols-subgrid xl:py-1.5"
             >
-              <span><span className="sr-only">{c.name}, </span><span className={tone("state")}>{c.state}</span><span className="lg:hidden"><span className="text-soft">, </span><span className={tone("year") || "text-soft"}>{year(c.incorporated)}</span></span></span>
-              <span className={`hidden tabular-nums lg:block ${tone("year")}`}>{year(c.incorporated)}</span>
+              <span><span className="sr-only">{c.name}, </span><span className={tone("state")}>{c.state}</span><span className="xl:hidden"><span className="text-soft">, </span><span className={tone("year") || "text-soft"}>{year(c.incorporated)}</span></span></span>
+              <span className={`hidden tabular-nums xl:block ${tone("year")}`}>{year(c.incorporated)}</span>
               <StatusText status={c.status} />
-              <span className="col-span-2 lg:col-span-1"><CompanyNumber number={c.number} typed={typedNumber} /></span>
+              <span className="col-span-2 xl:col-span-1"><CompanyNumber number={c.number} typed={typedNumber} /></span>
               {c.formerName && (
                 <span className="col-span-full text-sm text-soft">Formerly <span className="text-ink"><NameText name={c.formerName} matched={isFormer(rule) ? hits : []} /></span></span>
               )}

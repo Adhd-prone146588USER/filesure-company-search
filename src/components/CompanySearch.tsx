@@ -42,9 +42,7 @@ export function CompanySearch({ csv }: { csv: string }) {
   const company = companies.find((c) => c.number === state.company);
 
   // Several searches in several tabs should be tellable apart too.
-  useEffect(() => {
-    document.title = `${company?.name ?? (state.q.trim() ? shorten(state.q.trim(), 40) : "Company search")} | FileSure`;
-  }, [company, state.q]);
+  const title = company?.name ?? (state.q.trim() ? shorten(state.q.trim(), 40) : "Company search");
 
   function remember() {
     const q = state.q.trim();
@@ -92,6 +90,7 @@ export function CompanySearch({ csv }: { csv: string }) {
 
   return (
     <div onKeyDown={moveFocus}>
+      <title>{`${title} | FileSure`}</title>
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-3 sm:px-6">
         <a href="./" onClick={(e) => { e.preventDefault(); update({ q: "", states: [], statuses: [], company: null }); }}
           className="flex min-h-11 items-baseline gap-2 pt-2.5">
@@ -153,7 +152,7 @@ export function CompanySearch({ csv }: { csv: string }) {
               <div aria-live="polite"><Notes outcome={outcome} /></div>
               <ActiveFilters state={state} onChange={update} />
               {results.length > 0 ? (
-                <Results key={typed} results={results} typedNumber={query.kind === "number" ? query.text : undefined} onOpen={open} hrefFor={hrefFor}
+                <Results search={typed} results={results} typedNumber={query.kind === "number" ? query.text : undefined} onOpen={open} hrefFor={hrefFor}
                   onShowName={(q) => { update({ q, states: [], statuses: [] }); scrollTo({ top: 0 }); }} />
               ) : (
                 <NoResults outcome={outcome} input={typed} onSearch={searchFor} onClearFilters={() => update({ states: [], statuses: [] })} />

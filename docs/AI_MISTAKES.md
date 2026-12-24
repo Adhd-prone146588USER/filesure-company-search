@@ -12,5 +12,7 @@ Real cases only. Each says who or what caught it.
 | 6 | Screen readers were given different words from those on screen, which breaks voice control. | Automated accessibility test | The visible text is now what gets read |
 | 7 | Claude's first page found nothing for "devgiri chemicals tamil nadu", then asked the person to press a button to run the search it already knew was right. | Comparing the page with published search research | Places, years and statuses are read automatically |
 | 8 | The old-name notice was squeezed into half the width on phones. All tests passed. | Claude looking at a screenshot | Moved below the count, at full width |
+| 9 | At about 1,000px wide, the company name was crushed to one word a line. Tests passed, because they only looked for sideways scrolling. | Claude opening the live site in another browser size | Columns start at 1,280px; a test now checks names at seven widths |
+| 10 | Pressing the down arrow right after typing could lose your place, because the list was rebuilt on each letter. | A keyboard test that passed twice, then failed. Repeating it 15 times confirmed a timing bug | The list is kept and only updated |
 
 Still needed: a mistake that Sarvesh finds himself while trying the page.

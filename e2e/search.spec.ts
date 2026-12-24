@@ -160,6 +160,22 @@ test("nothing scrolls sideways at any common width", async ({ page }) => {
     }
 });
 
+test("company names always have room to be read", async ({ page }) => {
+  for (const width of [320, 768, 1024, 1100, 1279, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/?q=manthan+logistics+mumbai");
+    const name = await rows(page).first().locator("xpath=ancestor::li[2]").getByRole("heading").boundingBox();
+    expect(name!.height, `name at ${width}px`).toBeLessThan(50); // two lines at most
+  }
+});
+
+test("the tab is named after the search, then the company", async ({ page }) => {
+  await page.goto("/?q=manthan+logistics+mumbai");
+  await expect(page).toHaveTitle("manthan logistics mumbai | FileSure");
+  await rows(page).first().click();
+  await expect(page).toHaveTitle("Manthan Logistics Private Limited | FileSure");
+});
+
 test("passes automated accessibility checks in both themes", async ({ page }) => {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
