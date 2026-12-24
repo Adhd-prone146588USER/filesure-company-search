@@ -43,26 +43,26 @@ jobs:
       - name: Run production browser tests
         run: npm run test:browser
 
-      - name: Wait for the Vercel pull-request preview
+      - name: Wait for the public production deployment
         if: github.event_name == 'pull_request'
         env:
-          LIVE_BASE_URL: https://filesure-company-search-git-automat-aa595b-adhd-prone146588user.vercel.app
+          LIVE_BASE_URL: https://filesure-company-search-beta.vercel.app
         run: |
           for attempt in {1..30}; do
             if curl --fail --silent --show-error "$LIVE_BASE_URL" --output /dev/null; then
-              echo "Preview is responding."
+              echo "Production deployment is responding."
               exit 0
             fi
-            echo "Preview not ready yet (attempt $attempt/30)."
+            echo "Production deployment not ready (attempt $attempt/30)."
             sleep 10
           done
-          echo "Preview did not become ready within five minutes."
+          echo "Production deployment did not respond within five minutes."
           exit 1
 
-      - name: Test the deployed Vercel preview
+      - name: Test the public production deployment
         if: github.event_name == 'pull_request'
         env:
-          LIVE_BASE_URL: https://filesure-company-search-git-automat-aa595b-adhd-prone146588user.vercel.app
+          LIVE_BASE_URL: https://filesure-company-search-beta.vercel.app
         run: npx playwright test --config=playwright.live.config.ts
 
       - name: Upload Playwright report on failure
