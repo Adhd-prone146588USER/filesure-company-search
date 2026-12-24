@@ -69,26 +69,25 @@ A defensible design decision:
 - **Decision:** show one shared name with a separate row for every company, then state which available facts distinguish the group.
 - **Trade-off:** comparison is trustworthy only when the full group is visible; filters can hide part of it, so the interface avoids making claims about an incomplete subset.
 
-For the AI-mistake segment, complete the worksheet below with a real issue you personally inspect and can reproduce. If you cannot verify one, do not fabricate it.
+A real, documented example is already in `docs/AI_MISTAKES.md` (#11): an earlier AI suggestion treated company status as a way to tell duplicate-name companies apart. That was wrong because status can change over time and should not identify which entity a document refers to. During a review, the data was checked and the Everline Agro duplicate pair was found to share the same state and incorporation year while differing in status. The implementation deliberately excludes status from identity clues. The regression test is in `tests/search.test.ts`, under “differing only by status is not treated as telling them apart”; the implementation is in `src/lib/search/identity.ts`.
+
+This is a valid AI mistake and a truthful account of how it was caught: a review against the dataset, followed by a regression test. Do not claim you personally discovered it if you did not. In the video, open the test and implementation, explain the reasoning in your own words, and be ready to run the unit suite.
 
 ### 8:30–9:00 — Close
 
 > The project is intentionally limited to the supplied fields. It does not invent directors, filings or financial statements. The search engine, UI and tests are in the public repository. The next improvement I'd prioritize is validating the experience with real users and assistive technology.
 
-## AI-mistake worksheet — candidate must complete personally
+## Optional candidate-discovered issue
 
-Do not take an entry from the existing AI-mistakes log and claim you personally caught it unless that is true.
+The assignment requires an AI mistake and how it was caught; it does not require pretending the candidate personally found an issue. The documented status/identity error above already provides a truthful example. If you independently discover another issue, record it here:
 
 - **What I asked the AI to do:**
 - **What the AI got wrong (exact output or behavior):**
-- **How I noticed it:**
-- **How I reproduced or checked it independently:**
+- **How it was noticed:**
+- **How it was reproduced or checked:**
 - **What the correct behavior should be:**
-- **What changed in code or tests (if anything):**
-- **How I verified the correction:**
-- **What I learned:**
-
-A good example is specific and reproducible: a failing test, a CSV row, a visible mismatch, or a source-backed requirement. Do not describe a speculative concern as a confirmed bug.
+- **What changed in code or tests:**
+- **How the correction was verified:
 
 ## Architecture walkthrough
 
